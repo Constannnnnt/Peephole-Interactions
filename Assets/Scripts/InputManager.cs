@@ -1,0 +1,142 @@
+using Oculus.Interaction;
+using Oculus.Interaction.Input;
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+
+public class InputManager : MonoBehaviour
+{
+    [SerializeField]
+    private GameObject m_LeftController;
+    [SerializeField]
+    private GameObject m_RightController;
+    [SerializeField]
+    private GameObject m_LeftHand;
+    [SerializeField]
+    private GameObject m_RightHand;
+    [SerializeField]
+    private GameObject m_LeftControllerRay;
+    [SerializeField]
+    private GameObject m_RightControllerRay;
+    private Handedness m_GrabHandedness;
+    [SerializeField]
+    private RayInteractor m_PeepholeRay;
+    [SerializeField]
+    private Grabbable m_PeepholeGrabble;
+    [SerializeField]
+    private OneGrabTranslateTransformer m_OneGrabTranslateTransformer;
+    [SerializeField]
+    private OneGrabFreeRotateTransformer m_OneGrabFreeRotateTransformer;
+
+    [SerializeField]
+    private GameObject m_OrginalLeftControllerRay;
+    [SerializeField]
+    private GameObject m_OriginalRightControllerRay;
+
+
+
+    // Start is called before the first frame update
+    void Start()
+    {
+        m_LeftControllerRay.SetActive(false);
+        m_RightControllerRay.SetActive(false);
+        m_GrabHandedness = Handedness.None;
+    }
+
+    // Update is called once per frame
+    void Update()
+    {
+        
+    }
+
+    public void SetOriginalRayInteractors(bool status)
+    {
+        m_OrginalLeftControllerRay.SetActive(status);
+        m_OriginalRightControllerRay.SetActive(status);
+    }
+
+    public void EnableControllerRay(GrabInteractor grabber) 
+    {
+        // Make sure grabber grabs the correct peephole device
+        if (grabber.HasInteractable && grabber.Interactable != null && grabber.Interactable.name == "Peephole Device" && m_GrabHandedness == Handedness.None)
+        {
+            if (grabber.gameObject.TryGetComponent<ControllerRef>(out var controller)) {
+                if (controller.Handedness == Handedness.Left)
+                {
+                    m_LeftControllerRay.SetActive(true);
+                    m_PeepholeRay.InjectSelector(m_LeftControllerRay.GetComponentInChildren<ControllerSelector>());
+                    m_GrabHandedness = Handedness.Left;
+                } else
+                {
+                    m_RightControllerRay.SetActive(true);
+                    m_PeepholeRay.InjectSelector(m_RightControllerRay.GetComponentInChildren<ControllerSelector>());
+                    m_GrabHandedness = Handedness.Right;
+                }
+            }
+        }
+    }
+
+    public void DisableControllerRay()
+    {
+        if (m_GrabHandedness == Handedness.Left)
+        {
+            m_LeftControllerRay.SetActive(false);
+        } else if (m_GrabHandedness == Handedness.Right)
+        {
+            m_RightControllerRay.SetActive(false);
+        }
+        m_GrabHandedness = Handedness.None;
+    }
+
+    private void InitGrabbleConstraints()
+    {
+        m_OneGrabTranslateTransformer.Constraints.MinX.Constrain = false;
+        m_OneGrabTranslateTransformer.Constraints.MaxX.Constrain = false;
+        m_OneGrabTranslateTransformer.Constraints.MinY.Constrain = false;
+        m_OneGrabTranslateTransformer.Constraints.MaxY.Constrain = false;
+        m_OneGrabTranslateTransformer.Constraints.MinZ.Constrain = false;
+        m_OneGrabTranslateTransformer.Constraints.MaxZ.Constrain = false;
+
+    }
+
+    public void EnableManipulationConstraints()
+    {
+        InitGrabbleConstraints();
+        if (StudyManager._instance.currentManipulation == Configs.MANIPULATION.SCROLL)
+        {
+            m_OneGrabTranslateTransformer.Constraints.MinY.Constrain = true;
+            m_OneGrabTranslateTransformer.Constraints.MinY.Value = 0;
+            m_OneGrabTranslateTransformer.Constraints.MaxY.Constrain = true;
+            m_OneGrabTranslateTransformer.Constraints.MinY.Value = 0;
+
+            m_OneGrabTranslateTransformer.Initialize(m_PeepholeGrabble);
+            m_PeepholeGrabble.InjectOptionalOneGrabTransformer(m_OneGrabTranslateTransformer);
+
+        } else if (StudyManager._instance.currentManipulation == Configs.MANIPULATION.SCALE)
+        {
+            m_OneGrabTranslateTransformer.Constraints.MinX.Constrain = true;
+            m_OneGrabTranslateTransformer.Constraints.MinX.Value = 0;
+            m_OneGrabTranslateTransformer.Constraints.MaxX.Constrain = true;
+            m_OneGrabTranslateTransformer.Constraints.MaxX.Value = 0;
+            m_OneGrabTranslateTransformer.Constraints.MinZ.Constrain = true;
+            m_OneGrabTranslateTransformer.Constraints.MinZ.Value = 0;
+            m_OneGrabTranslateTransformer.Constraints.MaxZ.Constrain = true;
+            m_OneGrabTranslateTransformer.Constraints.MaxZ.Value = 0;
+
+            m_OneGrabTranslateTransformer.Initialize(m_PeepholeGrabble);
+            m_PeepholeGrabble.InjectOptionalOneGrabTransformer(m_OneGrabTranslateTransformer);
+        } else if (StudyManager._instance.currentManipulation == Configs.MANIPULATION.TILT)
+        {
+
+            m_OneGrabFreeRotateTransformer.Initialize(m_PeepholeGrabble);
+            m_PeepholeGrabble.InjectOptionalOneGrabTransformer(m_OneGrabFreeRotateTransformer);
+
+        }
+    }
+
+    // For Decoupled-Selection methods, we need to have the skeleton data for hand tracking even when the controller presents
+    private void GetDomHandSkeleton()
+    {
+
+    }
+}

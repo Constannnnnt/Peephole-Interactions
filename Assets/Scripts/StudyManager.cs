@@ -1,0 +1,1107 @@
+using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using OculusSampleFramework;
+using System.IO;
+using System.Collections;
+using System;
+using Oculus.Interaction;
+using UnityEngine.Events;
+using Oculus.Platform.Models;
+using Oculus.Interaction.Input;
+
+
+public class StudyManager : Singleton<StudyManager>
+{
+
+    private int m_ParticipantID = 99;
+    public int PartiticpantID { get { return m_ParticipantID; } set { m_ParticipantID = value;  } }
+
+    private Handedness m_Handedness = Handedness.None;
+    public Handedness ParticipantHandedness { get { return m_Handedness; } set { m_Handedness = value; } }
+
+    private Configs.STUDYTYPE m_StudyType = Configs.STUDYTYPE.CONSTRAINED;
+    public Configs.STUDYTYPE StudyType { get { return m_StudyType; } set { m_StudyType = value; } }
+
+    [SerializeField]
+    private TextMeshPro _timer;
+
+    [SerializeField]
+    private GameObject m_DemographicsUI;
+
+    [SerializeField]
+    private GameObject m_InstructionUI;
+
+    [SerializeField]
+    private GameObject m_TaskUI;
+
+    [SerializeField]
+    private TextMeshProUGUI m_ManipulationText;
+    [SerializeField]
+    private TextMeshProUGUI m_BlocksText;
+    [SerializeField]
+    private TextMeshProUGUI m_TrialsText;
+
+    [SerializeField]
+    private GameObject _UIHelper;
+
+    [SerializeField]
+    private TextMeshPro _selectionErr;
+
+    [SerializeField]
+    private TextMeshPro _taskErr;
+
+    //[SerializeField]
+    //private TextMeshPro _breakUI;
+
+    [SerializeField]
+    private GameObject m_target;
+
+
+    private bool isTaskStarted;
+    public bool IsTaskStarted() => isTaskStarted;
+
+    private bool isTrialStart = false;
+    public bool IsTrialStart
+    {
+        get
+        {
+            return isTrialStart;
+        }
+        set
+        {
+            isTrialStart = value;
+        }
+    }
+
+    private bool isPastExperiemtnLoaded = false;
+
+    // Experiment Control
+    private int m_widthIdx = 0;
+    private int m_widthNum = 0;
+    private int m_amplituteIdx = 0;
+    private int m_amplituteNum = 0;
+    private int m_blockIdx = 0;
+    private int m_blockNum = 0;
+    private int m_trialIdx = 0;
+    private int m_trialNum = 0;
+
+    // Tasks
+    public Configs.MANIPULATION m_Manipulation = Configs.MANIPULATION.SCROLL;
+    private int m_ManipulationCounter;
+    private List<Configs.MANIPULATION> m_Manipulations = new List<Configs.MANIPULATION>();
+    public Configs.MANIPULATION currentManipulation => m_Manipulation;
+
+    // Targets
+    [SerializeField]
+    private GameObject m_Peephole_Device;
+    private GameObject m_Anchor;
+    private List<List<List<List<GameObject>>>> m_targets;
+    private List<Vector3[]> m_TargetsLocation;
+    private int[] loadedOrder;
+    private List<float[]> m_widths;
+    private float[] loadedWidth;
+    private List<float[]> m_amplitudes;
+    private float[] loadedAmplitude;
+    private bool isBlockFinished = false;
+    private bool loadStatus = false;
+    private bool loadStudyData = false;
+
+    private List<GameObject> m_errorTrials;
+    private int m_errorCounter = 0;
+    private bool m_ishandlingErrorTrials = false;
+
+    private static System.Random rng = new System.Random();
+
+    // Experiments Data
+    private int[] m_pastExperimentData;
+
+    public GameObject m_currentTrial = null;
+
+    public List<int> m_selectionErrBlock;
+    //public int[] _taskErrBlock = new int[Configs.NUM_TOTAL_Trials];
+
+    private void Awake()
+    {
+        m_blockNum = Configs.NUM_BLOCKS;
+        m_widthNum = Configs.WIDTHs.Length;
+        m_amplituteNum = Configs.AMPLITUDEs.Length;
+        m_trialNum = Configs.NUM_TRIALS;
+        m_ManipulationCounter = 0;
+        isTaskStarted = false;
+        m_pastExperimentData = new int[5];
+
+        Configs.TaskBalance.TryGetValue(m_ParticipantID % 3, out m_Manipulations);
+        // _currentTask = Configs.TASK.THROWING;
+        m_targets = new List<List<List<List<GameObject>>>>();
+        m_errorTrials = new List<GameObject>();
+        m_selectionErrBlock = new List<int>();
+
+        m_TargetsLocation = new List<Vector3[]>();
+        m_widths = new List<float[]>();
+        m_amplitudes = new List<float[]>();
+    }
+
+    private void OnApplicationQuit()
+    {
+        //SaveStatus();
+    }
+
+    private void OnApplicationPause()
+    {
+#if UNITY_EDITOR
+#else
+        //SaveStatus();
+#endif
+    }
+
+    private IEnumerator waitforCameraReady()
+    {
+        yield return new WaitUntil(() => GameObject.Find("CenterEyeAnchor").transform.position != Vector3.zero);
+
+        if (GameObject.Find("CenterEyeAnchor"))
+        {
+            Configs.ANCHOR_POS = GameObject.Find("CenterEyeAnchor").transform.position
+                        + Configs.ANCHOR_FORWARD * GameObject.Find("CenterEyeAnchor").transform.forward
+                        - Configs.ANCHOR_DOWN * GameObject.Find("CenterEyeAnchor").transform.up;
+        }
+
+        // hide the information indicator
+        //if (!_demographicsCanvas.gameObject.activeSelf) _demographicsCanvas.gameObject.SetActive(true);
+        //_demographicsCanvas.gameObject.transform.position = Configs.ANCHOR_POS;
+    }
+
+    // Start is called before the first frame update
+    void Start()
+    {
+
+        StartCoroutine(waitforCameraReady());
+
+        if (!m_DemographicsUI.activeSelf) m_InstructionUI.SetActive(true);
+        if (m_TaskUI.activeSelf) m_TaskUI.SetActive(false);
+        if (m_InstructionUI.activeSelf) m_InstructionUI.SetActive(false);
+
+        //if (_breakUI.gameObject.activeSelf) _breakUI.gameObject.SetActive(false);
+        //if (_instructionUI.gameObject.activeSelf) _instructionUI.gameObject.SetActive(false);
+        //if (_taskCanvas.gameObject.activeSelf) _taskCanvas.gameObject.SetActive(false);
+        ////if (_pidText.gameObject.activeSelf) _pidText.gameObject.SetActive(false);
+        //if (_taskText.gameObject.activeSelf) _taskText.gameObject.SetActive(false);
+        //if (_blockText.gameObject.activeSelf) _blockText.gameObject.SetActive(false);
+        //if (_trialText.gameObject.activeSelf) _trialText.gameObject.SetActive(false);
+        ////if (_selectionErr.gameObject.activeSelf) _selectionErr.gameObject.SetActive(false);
+        ////if (_taskErr.gameObject.activeSelf) _taskErr.gameObject.SetActive(false);
+        //if (_timer.gameObject.activeSelf) _timer.gameObject.SetActive(false);
+        //if (_taskDescription.gameObject.activeSelf) _taskDescription.gameObject.SetActive(false);
+    }
+
+    // Update is called once per frame
+    void Update() { 
+
+        if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.Z))
+        {
+            m_Manipulation = Configs.MANIPULATION.SCROLL;
+        }
+        else if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.X))
+        {
+            m_Manipulation = Configs.MANIPULATION.SCALE;
+        }
+        else if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.C))
+        {
+            m_Manipulation = Configs.MANIPULATION.TILT;
+        }
+    }
+
+    private void GenerateStartAnchorTarget()
+    {
+        m_Anchor = Instantiate(m_target);
+        m_Anchor.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
+        m_Anchor.name = "Start Target";
+
+        // test position now
+        m_Anchor.transform.position = m_Peephole_Device.transform.position + Vector3.down * 0.35f;
+        m_Anchor.transform.localScale = Vector3.one * Configs.WIDTHs[0];
+        if (m_Anchor.TryGetComponent<TargetSelectable>(out var ts))
+        {
+            ts.TargetType = Configs.TARGETTYPE.PK;
+            ts.TrialStage = Configs.TRIALSTAGE.INITIAL2UNKNOWN;
+        }
+
+        m_Anchor.SetActive(true);
+    }
+
+    private void RepositionPeepholeDevice()
+    {
+
+    }
+
+    private void DestroAllTargets()
+    {
+
+        GameObject[] targets = GameObject.FindGameObjectsWithTag("TARGETS");
+
+        foreach (GameObject t in targets)
+        {
+            GameObject.Destroy(t);
+        }
+
+        m_targets.Clear();
+
+        Destroy(m_Anchor);
+
+        m_Anchor = null;
+    }
+
+    private Vector3[] GenerateTargetsLocations(float amplitude)
+    {
+        Vector3[] locs = new Vector3[Configs.NUM_TRIALS];
+        for (int i = 0; i < Configs.NUM_TRIALS; i++)
+        {
+            float angle = (360.0f / (float)Configs.NUM_TRIALS ) * i; // calculate the offset
+            Vector3 offset = Quaternion.Euler(0, angle, 0) * Vector3.forward * amplitude;
+            locs[i] = m_Anchor.transform.position + offset;
+        }
+
+        return locs;
+    }
+
+    // Generate all targets at the beginning, and reveal them based on the trail number
+    private void SpawnTargets()
+    {
+        if (m_Peephole_Device == null)
+        {
+            RepositionPeepholeDevice();
+        }
+
+        if (m_Anchor == null)
+        {
+            GenerateStartAnchorTarget();
+        }
+ 
+        for (int b = 0; b < m_blockNum; b++)
+        {
+            List<List<List<GameObject>>> _ptb = new List<List<List<GameObject>>>();
+            float[] shuffleAmplitude = Configs.AMPLITUDEs.OrderBy(v => rng.Next()).ToArray();
+
+            if (b == m_blockIdx && isPastExperiemtnLoaded)
+            {
+                if (loadStudyData) shuffleAmplitude = loadedAmplitude;
+            }
+
+            m_amplitudes.Add(shuffleAmplitude);
+
+            for (int a = 0; a < Configs.AMPLITUDEs.Length; a++)
+            {
+                List<List<GameObject>> _pta = new List<List<GameObject>>();
+
+                Vector3[] locations = GenerateTargetsLocations(shuffleAmplitude[a]);
+                m_TargetsLocation.Add(locations);
+                int[] shuffleOrder = Configs.TRAIL_ORDERs.OrderBy(v => rng.Next()).ToArray();
+
+                float[] shuffleWidth = Configs.WIDTHs.OrderBy(v => rng.Next()).ToArray();
+
+                if (a == m_amplituteIdx && isPastExperiemtnLoaded)
+                {
+                    if (loadStudyData) shuffleWidth = loadedWidth;
+                }
+
+                m_widths.Add(shuffleWidth);
+
+
+                for (int w = 0; w < Configs.WIDTHs.Length; w++)
+                {
+                    if (w == m_widthIdx && isPastExperiemtnLoaded)
+                    {
+                        if (loadStudyData)
+                        {
+                            shuffleOrder = loadedOrder;
+                        }
+                    }
+
+                    List<GameObject> _ptw = new List<GameObject>();
+
+                    for (int t = 0; t < m_trialNum; t++)
+                    {
+                        GameObject target = Instantiate(m_target);
+                        target.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
+                        if (target.TryGetComponent<TargetSelectable>(out var ts))
+                        {
+                            ts.TargetType = Configs.TARGETTYPE.NONPK;
+                            ts.TrialStage = Configs.TRIALSTAGE.INITIAL2UNKNOWN;
+                        }
+                        target.tag = "TARGETS";
+
+                        target.transform.position = locations[shuffleOrder[t]];
+                        target.transform.localScale = Vector3.one * shuffleWidth[w];
+                        //target.transform.SetParent(m_Anchor.transform);
+                        //target.transform.localScale = Vector3.one * shuffleWidth[w];
+                        //target.transform.localPosition = locations[shuffleOrder[t]];
+                        target.name = "Block_" + b.ToString() +
+                            "_Trial_" + t.ToString() +
+                            "_Amplitude_" + shuffleAmplitude[a].ToString().Replace(",", ".") +
+                            "_Width_" + shuffleWidth[w].ToString().Replace(",", ".");
+                        target.SetActive(false);
+                        _ptw.Add(target);
+                    }
+
+                    _pta.Add(_ptw);
+                }
+                _ptb.Add(_pta);
+            }
+            m_targets.Add(_ptb);
+        }
+
+    }
+
+    //public void LogMissPassError(string type)
+    //{
+    //    if (!_targets[blockIdx][amplituteIdx][widthIdx][trialIdx].activeInHierarchy)
+    //        return;
+    //    string[] input = new string[] { Time.time.ToString().Replace(",","."),
+    //                    _targets[blockIdx][amplituteIdx][widthIdx][trialIdx].name, "None",
+    //                    _currentTask.ToString(), "PrimaryTarget",
+    //                    _targets[blockIdx][amplituteIdx][widthIdx][trialIdx].transform.position.ToString("F6").Replace(',', ';'),
+    //                    _targets[blockIdx][amplituteIdx][widthIdx][trialIdx].transform.rotation.eulerAngles.ToString("F6").Replace(',', ';'),
+    //                    //Vector3.zero.ToString("F6").Replace(',', ';'), Vector3.zero.ToString("F6").Replace(',', ';'),
+    //                    //Vector3.zero.ToString("F6").Replace(',', ';'), Vector3.zero.ToString("F6").Replace(',', ';'),
+    //                    "False", type, "None", "Seq"};
+    //    if (!IsPrimarySelect)
+    //    {
+    //        // input[14] = "Init";
+    //        input[10] = "Init";
+    //        countSelectionErrorTrials();
+    //        Logger._instance.LogSelection(input);
+    //    }
+    //    else
+    //    {
+
+    //        if (_currentTask != Configs.TASK.TARGETING)
+    //        {
+    //            input = new string[] { Time.time.ToString().Replace(",","."),
+    //            _targets[blockIdx][amplituteIdx][widthIdx][trialIdx].name, "None",
+    //            _currentTask.ToString(), "DualTarget",
+    //            _secondaryTargets[blockIdx][amplituteIdx][widthIdx][trialIdx].transform.position.ToString("F6").Replace(',', ';'),
+    //            _secondaryTargets[blockIdx][amplituteIdx][widthIdx][trialIdx].transform.rotation.eulerAngles.ToString("F6").Replace(',', ';'),
+    //            //Vector3.zero.ToString("F6").Replace(',', ';'), Vector3.zero.ToString("F6").Replace(',', ';'),
+    //            //Vector3.zero.ToString("F6").Replace(',', ';'), Vector3.zero.ToString("F6").Replace(',', ';'),
+    //                    "False", type, "None", "Seq"};
+    //            Logger._instance.LogSelection(input);
+    //        }
+    //        else
+    //        {
+    //            Logger._instance.LogSelection(input);
+    //        }
+    //    }
+    //}
+
+    public void OnTrialUpdate(TargetSelectable ts)
+    {
+        IsTrialStart = true;
+        m_selectionErrBlock.Add(0);
+
+        if (m_ManipulationCounter == Configs.NUM_MANIPULATIONS)
+        {
+#if UNITY_EDITOR
+            // Application.Quit() does not work in the editor so
+            // UnityEditor.EditorApplication.isPlaying need to be set to false to end the game
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+        }
+        else
+        {
+
+            //logger.WriteLine("TRI,Time:" + input[0] + ",Task:" + input[1] + ",Block:" + input[2] +
+            //",Amplitude:" + input[3] + ",Width:" + input[4] + ",TrialNum:" + input[5] +
+            //",PrimaryPosition:" + input[6] + ",PrimaryRotation:" + input[7] +
+            //",DualPosition:" + input[8] + ",DualRotation:" + input[9]);
+            string[] condition;
+            string[] input;
+            if (!m_ishandlingErrorTrials)
+            {
+                condition = m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].name.Split('_');
+                //input = new string[] {
+                //    Time.time.ToString().Replace(",","."), m_Manipulation.ToString(), condition[1], condition[5], condition[7], condition[9], condition[3],
+                //    m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].transform.position.ToString("F6").Replace(',', ';'),
+                //    m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].transform.rotation.eulerAngles.ToString("F6").Replace(',', ';'),
+                //    Vector3.zero.ToString("F6").Replace(',', ';'), Vector3.zero.ToString("F6").Replace(',', ';'), "Primary"
+                //};
+
+                if (ts.TargetType == Configs.TARGETTYPE.PK && !ts.Selected && m_currentTrial == null)
+                {
+                    ts.Selected = true;
+                    ts.TrialStage = Configs.TRIALSTAGE.KNOWN2INITIAL;
+                    m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].SetActive(true);
+                    m_currentTrial = m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx];
+                } else if (ts.TargetType == Configs.TARGETTYPE.PK && ts.Selected && m_currentTrial != null && m_currentTrial.GetComponent<TargetSelectable>().Selected)
+                {
+                    // did not handle errors now, need to handle it later
+                    ts.Selected = false;
+                    ts.TrialStage = Configs.TRIALSTAGE.INITIAL2UNKNOWN;
+                    m_currentTrial = null;
+                    OnTrialFinish();
+                }
+                else if (ts.TargetType == Configs.TARGETTYPE.NONPK && m_Anchor.GetComponent<TargetSelectable>().Selected && !ts.Selected)
+                {
+                    ts.Selected = true;
+                    m_Anchor.GetComponent<TargetSelectable>().TrialStage = Configs.TRIALSTAGE.KNOWN2INITIAL;
+                    //m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].SetActive(false);
+                    //m_currentTrial = m_Anchor;
+                }
+
+
+            }
+            else
+            {
+                condition = m_errorTrials[m_errorCounter].name.Split('_');
+                input = new string[] {
+                    Time.time.ToString().Replace(",","."), m_Manipulation.ToString(), condition[1], condition[5], condition[7], condition[9], condition[3],
+                    m_errorTrials[m_errorCounter].transform.position.ToString("F6").Replace(',', ';'),
+                    m_errorTrials[m_errorCounter].transform.rotation.eulerAngles.ToString("F6").Replace(',', ';'),
+                    Vector3.zero.ToString("F6").Replace(',', ';'), Vector3.zero.ToString("F6").Replace(',', ';'), "Primary"
+                };
+                m_errorTrials[m_errorCounter].SetActive(true);
+                m_currentTrial = m_errorTrials[m_errorCounter];
+            }
+
+            //Logger._instance.LogTrial(input);
+            //if (m_currentManipulation != Configs.TASK.TARGETING)
+            //{
+            //    if (!ishandlingErrorTrials)
+            //    {
+            //        _secondaryTargets[blockIdx][amplituteIdx][widthIdx][trialIdx].SetActive(true);
+            //        condition = _secondaryTargets[blockIdx][amplituteIdx][widthIdx][trialIdx].name.Split('_');
+            //        input[5] = condition[9];
+            //        input[9] = _secondaryTargets[blockIdx][amplituteIdx][widthIdx][trialIdx].transform.position.ToString("F6").Replace(',', ';');
+            //        input[10] = _secondaryTargets[blockIdx][amplituteIdx][widthIdx][trialIdx].transform.rotation.eulerAngles.ToString("F6").Replace(',', ';');
+            //        input[11] = "Dual";
+            //    }
+            //    else
+            //    {
+            //        _errorDualTrials[errorCounter].SetActive(true);
+            //        condition = _errorDualTrials[errorCounter].name.Split('_');
+            //        input[5] = condition[9];
+            //        input[9] = _errorDualTrials[errorCounter].transform.position.ToString("F6").Replace(',', ';');
+            //        input[10] = _errorDualTrials[errorCounter].transform.rotation.eulerAngles.ToString("F6").Replace(',', ';');
+            //        input[11] = "Dual";
+            //    }
+
+            //    Logger._instance.LogTrial(input);
+            //}
+        }
+        //dummy_target.SetActive(false);
+
+        // Save the status when pressing the start target
+        //SaveStatus();
+
+        //Timer._instance.StartTimer();
+        //Timer._instance.StartCoroutine(Timer._instance.CountdownTimer());
+
+    }
+
+    //public void countSelectionErrorTrials()
+    //{
+    //    print("Selection Error at Index " + amplituteIdx + " " + widthIdx + " " + trialIdx);
+    //    if (_selectionErrBlock[_selectionErrBlock.Count - 1] == 0)
+    //    {
+    //        if (!ishandlingErrorTrials)
+    //        {
+    //            _errorTrials.Add(_targets[blockIdx][amplituteIdx][widthIdx][trialIdx]);
+    //            if (_currentTask != Configs.TASK.TARGETING)
+
+    //            {
+    //                _errorDualTrials.Add(_secondaryTargets[blockIdx][amplituteIdx][widthIdx][trialIdx]);
+    //            }
+    //        }
+    //        else
+    //        {
+    //            _errorTrials.Add(_errorTrials[errorCounter]);
+    //            if (_currentTask != Configs.TASK.TARGETING)
+    //            {
+    //                _errorDualTrials.Add(_errorDualTrials[errorCounter]);
+    //            }
+    //        }
+    //        _selectionErrBlock[_selectionErrBlock.Count - 1] += 1;
+    //    }
+    //    else
+    //    {
+    //        _selectionErrBlock[_selectionErrBlock.Count - 1] += 1;
+    //    }
+    //}
+
+    //public void countTaskErrorTrials() 
+    //{
+    //    print("Task Error at Index " + amplituteIdx * 12 + widthIdx * 6 + trialIdx);
+    //    _taskErrBlock[amplituteIdx * 12 + widthIdx * 6 + trialIdx] = 1;
+    //}
+
+    private IEnumerator pauseBeforeStartTarget(float seconds)
+    {
+        if (seconds > 1f)
+        {
+            //_breakUI.gameObject.SetActive(true);
+            float errorRate = ((float)m_selectionErrBlock.Count(n => n != 0) / m_selectionErrBlock.Count) * 100f;
+
+            float timeRemaining = Configs.TIME_BLOCK;
+            while (timeRemaining > 0)
+            {
+                //m_breakUI.text = "You finish a block with an error rate " + errorRate.ToString("F2") + "%. Please take a 5-seconds break. End in " + timeRemaining.ToString("F1") + "s";
+                yield return new WaitForSeconds(1f);
+
+                timeRemaining--;
+            }
+        }
+
+        // yield return new WaitForSeconds(seconds);
+
+        if (seconds > 1f)
+        {
+            //_breakUI.gameObject.SetActive(false);
+            isBlockFinished = false;
+            m_ishandlingErrorTrials = false;
+            m_errorTrials.Clear();
+            m_selectionErrBlock.Clear();
+            m_errorCounter = 0;
+        }
+
+        m_ManipulationText.text = m_Manipulation.ToString();
+        m_BlocksText.text = (Configs.NUM_BLOCKS - (m_blockIdx)).ToString();
+
+        if (!m_ishandlingErrorTrials)
+        {
+            m_TrialsText.text = (Configs.NUM_TOTAL_TRIALS - (m_amplituteIdx * Configs.WIDTHs.Length * Configs.NUM_TRIALS + m_widthIdx * Configs.NUM_TRIALS + m_trialIdx)).ToString();
+        }
+        else
+        {
+            m_TrialsText.text = (m_errorTrials.Count - m_errorCounter).ToString();
+        }
+
+        //_selectionErr.text = "SelectionErr: " + (((float)_selectionErrBlock.Count(n => n == 1) / Configs.NUM_TOTAL_Trials) * 100f).ToString("F1") + "%";
+        // _taskErr.text = "TaskErr: " + (((float)_taskErrBlock.Count(n => n == 1) / Configs.NUM_TOTAL_Trials) * 100f).ToString("F1") + "%";
+    }
+
+    private string GetStatusFilePath()
+    {
+        string folder_name = Path.DirectorySeparatorChar + "logs" + Path.DirectorySeparatorChar + "participant_" + m_ParticipantID.ToString();
+        string folder_path = (System.IO.Directory.GetCurrentDirectory() + folder_name + Path.DirectorySeparatorChar);
+        string file_path = string.Concat(folder_path, "status.txt");
+        return file_path;
+    }
+
+    private string GetStudyDataFilePath()
+    {
+        string folder_name = Path.DirectorySeparatorChar + "logs" + Path.DirectorySeparatorChar + "participant_" + m_ParticipantID.ToString();
+        string folder_path = (System.IO.Directory.GetCurrentDirectory() + folder_name + Path.DirectorySeparatorChar);
+        string file_path = string.Concat(folder_path, "studyData.txt");
+        return file_path;
+    }
+
+    private void CheckPastExperimentData()
+    {
+        string statusPath = GetStatusFilePath();
+
+        string studyDataPath = GetStudyDataFilePath();
+
+        if (File.Exists(studyDataPath))
+        {
+
+            StreamReader reader = new StreamReader(studyDataPath);
+            string line;
+            List<string> studyData = new List<string>();
+            while ((line = reader.ReadLine()) != null)
+            {
+                System.Console.WriteLine(line);
+                studyData.Add(line);
+            }
+
+            // Load Amplitude Data
+            string[] amplitude = studyData[0].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+            loadedAmplitude = new float[] { float.Parse(amplitude[0]), float.Parse(amplitude[1]), float.Parse(amplitude[2]) };
+
+            // Load Width Data
+            string[] width = studyData[1].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+            loadedWidth = new float[] { float.Parse(width[0]), float.Parse(width[1]) };
+
+            //// Load Direction Data
+            //string[] primaryDir = studyData[2].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+            //loadedDirPrimary = new Vector3[6];
+            //for (int i = 0; i < primaryDir.Length; i++)
+            //{
+            //    string[] val = primaryDir[i].Replace("(", string.Empty).Replace(")", string.Empty).Split(',');
+            //    loadedDirPrimary[i] = new Vector3(float.Parse(val[0]), float.Parse(val[1]), float.Parse(val[2]));
+            //}
+
+
+            //string[] secondaryDir = studyData[3].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+            //loadedDirSecondary = new Vector3[6];
+            //for (int i = 0; i < secondaryDir.Length; i++)
+            //{
+            //    string[] val = secondaryDir[i].Replace("(", string.Empty).Replace(")", string.Empty).Split(',');
+            //    loadedDirSecondary[i] = new Vector3(float.Parse(val[0]), float.Parse(val[1]), float.Parse(val[2]));
+            //}
+
+            loadStudyData = true;
+            reader.Close();
+        }
+
+
+        if (File.Exists(statusPath))
+        {
+
+            StreamReader reader = new StreamReader(statusPath);
+            string status = reader.ReadLine();
+            string[] splittedStatus = status.Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+
+            // manipulation Counter
+            m_pastExperimentData[0] = int.Parse(splittedStatus[1]);
+            // Block Counter
+            m_pastExperimentData[1] = int.Parse(splittedStatus[2]);
+            // Amplitude Counter
+            m_pastExperimentData[2] = int.Parse(splittedStatus[3]);
+            // Width Counter
+            m_pastExperimentData[3] = int.Parse(splittedStatus[4]);
+            // Trial Counter
+            m_pastExperimentData[4] = int.Parse(splittedStatus[5]);
+
+            // Replace the last ending time with the current time
+            splittedStatus[0] = Time.time.ToString().Replace(",", ".");
+
+            Logger._instance.LogLoadingPastData(splittedStatus);
+
+            loadStatus = true;
+            reader.Close();
+        }
+
+        isPastExperiemtnLoaded = loadStudyData && loadStatus;
+
+        if (!loadStudyData && m_pastExperimentData[2] == 0 && m_pastExperimentData[3] == 0 && m_pastExperimentData[4] == 0)
+        {
+            isPastExperiemtnLoaded = true;
+        }
+
+    }
+
+    public void InitExperiment()
+    {
+        if (m_DemographicsUI.activeSelf) m_DemographicsUI.SetActive(false);
+
+        Logger._instance.Setup(m_ParticipantID);
+
+        m_ManipulationCounter = 0;
+        Configs.TaskBalance.TryGetValue(m_ParticipantID % 1, out m_Manipulations);
+        m_Manipulation = m_Manipulations[m_ManipulationCounter];
+
+        Logger._instance.LogParticipantInformation(m_ParticipantID, m_Manipulations.ToArray());
+
+        //_pidText.text = "Pid: " + participant_id.ToString();
+        //_taskText.text = "Task: " + _currentTask.ToString();
+        //_blockText.text = "Block: " + (blockIdx + 1).ToString();
+        //_trialText.text = "Trial: " + (Configs.NUM_TOTAL_Trials - (amplituteIdx * 12 + widthIdx * 6 + trialIdx)).ToString();
+
+        CheckPastExperimentData();
+    }
+
+    public void onExperimentStart()
+    {
+        //if (m_DemographicsUI.activeSelf) m_DemographicsUI.SetActive(false);
+
+        //Logger._instance.Setup(m_ParticipantID);
+
+        //m_ManipulationCounter = 0;
+        //Configs.TaskBalance.TryGetValue(m_ParticipantID % 3, out m_Manipulations);
+        //m_Manipulation = m_Manipulations[m_ManipulationCounter];
+
+        //Logger._instance.LogParticipantInformation(m_ParticipantID, m_Manipulations.ToArray());
+
+        ////_pidText.text = "Pid: " + participant_id.ToString();
+        ////_taskText.text = "Task: " + _currentTask.ToString();
+        ////_blockText.text = "Block: " + (blockIdx + 1).ToString();
+        ////_trialText.text = "Trial: " + (Configs.NUM_TOTAL_Trials - (amplituteIdx * 12 + widthIdx * 6 + trialIdx)).ToString();
+
+        //CheckPastExperimentData();
+
+        //StartCoroutine(ShowInstruction());
+
+        if (!m_Peephole_Device.activeSelf) m_Peephole_Device.SetActive(true);
+
+        // test procedure
+        onTaskstart();
+
+    }
+
+    //private IEnumerator waitB4NextTask(bool isVis)
+    //{
+
+    //    float errorRate = ((float)_selectionErrBlock.Count(n => n != 0) / _selectionErrBlock.Count) * 100f;
+    //    _breakUI.gameObject.SetActive(!isVis);
+    //    float timeRemaining = Configs.TIME_TASK;
+    //    while (timeRemaining > 0)
+    //    {
+    //        _breakUI.text = "You finish the last block with an error rate " + errorRate.ToString("F2") + "%. You finish a task and please take a 30-seconds break. End in " + timeRemaining.ToString("F1") + "s";
+    //        yield return new WaitForSeconds(1f);
+
+    //        timeRemaining--;
+    //    }
+
+    //    _taskCanvas.gameObject.SetActive(!isVis);
+    //    //_pidText.gameObject.SetActive(isVis);
+    //    _taskText.gameObject.SetActive(isVis);
+    //    _blockText.gameObject.SetActive(isVis);
+    //    _trialText.gameObject.SetActive(isVis);
+    //    _timer.gameObject.SetActive(isVis);
+    //    _UIHelper.gameObject.SetActive(!isVis);
+    //    _breakUI.gameObject.SetActive(isVis);
+    //}
+
+    //private void HandleUIVisibility(bool isVis)
+    //{
+    //    if (!isVis)
+    //    {
+    //        StartCoroutine(waitB4NextTask(isVis));
+    //        isBlockFinished = false;
+    //        ishandlingErrorTrials = false;
+    //        _errorTrials.Clear();
+    //        _errorDualTrials.Clear();
+    //        _selectionErrBlock.Clear();
+    //        errorCounter = 0;
+    //    }
+    //    else
+    //    {
+    //        _instructionUI.gameObject.SetActive(!isVis);
+    //        _taskCanvas.gameObject.SetActive(!isVis);
+    //        //_pidText.gameObject.SetActive(isVis);
+    //        _taskText.gameObject.SetActive(isVis);
+    //        _blockText.gameObject.SetActive(isVis);
+    //        _trialText.gameObject.SetActive(isVis);
+    //        _timer.gameObject.SetActive(isVis);
+    //        //_selectionErr.gameObject.SetActive(isVis);
+    //        //_taskErr.gameObject.SetActive(isVis);
+    //        _UIHelper.gameObject.SetActive(!isVis);
+    //    }
+    //}
+
+    private IEnumerator ShowInstruction()
+    {
+        m_InstructionUI.SetActive(true);
+
+        TextMeshPro instructionText = m_InstructionUI.GetComponentInChildren<TextMeshPro>();
+
+        string instruction = instructionText.text;
+        float timeRemaining = Configs.TIME_INSTRUCTION;
+        while (timeRemaining > 0)
+        {
+            instructionText.text = instruction + "\n\n End in " + timeRemaining.ToString("F1") + "s";
+            yield return new WaitForSeconds(1f);
+
+            timeRemaining--;
+        }
+
+        //if (!m_TaskUI.activeSelf) m_TaskUI.SetActive(true);
+
+    }
+
+    //private IEnumerator showTaskDescription()
+    //{
+
+    //    // Reset the text indicator
+    //    _taskText.text = "Task: " + _currentTask.ToString();
+    //    _blockText.text = "Block: " + (blockIdx + 1).ToString();
+    //    _trialText.text = "Trial: " + (Configs.NUM_TOTAL_Trials - (amplituteIdx * 12 + widthIdx * 6 + trialIdx)).ToString();
+
+    //    _taskDescription.gameObject.SetActive(true);
+    //    string description;
+    //    Configs.TaskDescriptions.TryGetValue(_currentTask, out description);
+    //    float timeRemaining = Configs.TIME_TASK_DESC;
+    //    while (timeRemaining > 0)
+    //    {
+    //        _taskDescription.text = description + " Start the task in " + timeRemaining.ToString("F1") + "s";
+    //        yield return new WaitForSeconds(1f);
+
+    //        timeRemaining--;
+    //    }
+
+    //    _taskDescription.gameObject.SetActive(false);
+
+    //    //Array.Clear(_selectionErrBlock, 0, _selectionErrBlock.Length);
+    //    //Array.Clear(_taskErrBlock, 0, _taskErrBlock.Length);
+
+    //    // show the dummy indicator
+    //    dummy_target.transform.localScale = _targets[blockIdx][amplituteIdx][widthIdx][trialIdx].transform.localScale;
+    //    dummy_target.SetActive(true);
+    //    _currentTrial = dummy_target;
+    //    isTaskStarted = true;
+    //}
+
+    private void OnTrialFinish()
+    {
+        isTrialStart = false;
+
+        if (!m_ishandlingErrorTrials)
+        {
+            m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].SetActive(false);
+               
+        }
+        else
+        {
+            m_errorTrials[m_errorCounter].SetActive(false);
+        }
+
+
+        //Timer._instance.StopTimer();
+
+
+        if (!m_ishandlingErrorTrials)
+        {
+            m_trialIdx += 1;
+            if (m_trialIdx == m_trialNum)
+            {
+                m_widthIdx += 1;
+                m_trialIdx = 0;
+
+                if (m_widthIdx == m_widthNum)
+                {
+                    m_amplituteIdx += 1;
+                    m_widthIdx = 0;
+
+                    if (m_amplituteIdx == m_amplituteNum)
+                    {
+                        m_amplituteIdx = 0;
+
+                        if (m_errorTrials.Count != 0)
+                        {
+                            m_ishandlingErrorTrials = true;
+                        }
+                        else
+                        {
+                            m_blockIdx += 1;
+                            isBlockFinished = true;
+                            if (m_blockIdx == m_blockNum)
+                            {
+                                onTaskFinish();
+                                return;
+                            }
+                        }
+                    }
+                }
+            }
+            //if (!m_ishandlingErrorTrials)
+            //{
+            //    dummy_target.transform.localScale = _targets[blockIdx][amplituteIdx][widthIdx][trialIdx].transform.localScale;
+            //}
+            //else
+            //{
+            //    dummy_target.transform.localScale = _errorTrials[errorCounter].transform.localScale;
+            //}
+        }
+        else
+        {
+            m_errorCounter += 1;
+            if (m_errorCounter == m_errorTrials.Count)
+            {
+                isBlockFinished = true;
+                m_blockIdx += 1;
+
+                if (m_blockIdx == m_blockNum)
+                {
+                    onTaskFinish();
+                    return;
+                }
+            }
+            //else
+            //{
+            //    dummy_target.transform.localScale = _errorTrials[errorCounter].transform.localScale;
+            //}
+        }
+
+
+        if (isBlockFinished)
+        {
+            StartCoroutine(pauseBeforeStartTarget(5f));
+        }
+        else
+        {
+            StartCoroutine(pauseBeforeStartTarget(.5f));
+        }
+
+    }
+
+    public void onTaskstart()
+    {
+        // hide the start button to start the task
+        // true: hide the task start button; but show other experiments info
+        //handleuivisibility(true);
+
+        //_taskcanvas.transform.position = configs.anchor_pos;
+
+        // reset blocks and trials
+
+        if (isPastExperiemtnLoaded)
+        {
+            m_ManipulationCounter = m_pastExperimentData[0];
+
+            if (m_ManipulationCounter == -1)
+            {
+                // save any game data here
+#if UNITY_EDITOR
+                // application.quit() does not work in the editor so
+                // unityeditor.editorapplication.isplaying need to be set to false to end the game
+                UnityEditor.EditorApplication.isPlaying = false;
+#else
+                Application.Quit();
+#endif
+            }
+        }
+
+        if (isPastExperiemtnLoaded)
+        {
+            m_Manipulation = m_Manipulations[m_ManipulationCounter];
+            m_blockIdx = m_pastExperimentData[1];
+            m_amplituteIdx = m_pastExperimentData[2];
+            m_widthIdx = m_pastExperimentData[3];
+            m_trialIdx = m_pastExperimentData[4];
+            m_errorCounter = 0;
+            m_errorTrials.Clear();
+            m_selectionErrBlock.Clear();
+
+            // spawntargetsbased on the task type
+            SpawnTargets();
+            isPastExperiemtnLoaded = false;
+        }
+        else
+        {
+            m_blockIdx = 0;
+            m_amplituteIdx = 0;
+            m_widthIdx = 0;
+            m_trialIdx = 0;
+            m_errorCounter = 0;
+            m_errorTrials.Clear();
+            m_selectionErrBlock.Clear();
+
+            // spawntargetsbased on the task type
+            SpawnTargets();
+        }
+
+        //string[] input = new string[] { time.time.tostring().replace(",", ";"), "start", _currenttask.tostring() };
+        //logger._instance.logtask(input);
+
+        //startcoroutine("showtaskdescription");
+    }
+
+    private void onTaskFinish()
+    {
+        string[] input = new string[] { Time.time.ToString().Replace(",", "."), "end", m_Manipulation.ToString() };
+        Logger._instance.LogTask(input);
+
+        isTaskStarted = false;
+        DestroAllTargets();
+        // Show the start button to start the task
+        //HandleUIVisibility(false);
+        // Destory all previous targets and Re-spawn targets for next tasks
+
+        m_ManipulationCounter += 1;
+
+        if (m_ManipulationCounter == m_Manipulations.Count)
+        {
+            Logger._instance.LogEnd(new string[] { Time.time.ToString().Replace(",", ".") });
+            m_ManipulationCounter = -1;
+            // save any game data here
+#if UNITY_EDITOR
+            // Application.Quit() does not work in the editor so
+            // UnityEditor.EditorApplication.isPlaying need to be set to false to end the game
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+        else
+        {
+
+            m_Manipulation = m_Manipulations[m_ManipulationCounter];
+
+            m_blockIdx = 0;
+            m_amplituteIdx = 0;
+            m_widthIdx = 0;
+            m_trialIdx = 0;
+        }
+
+        //Configs.ANCHOR_POS = GameObject.Find("CenterEyeAnchor").transform.position
+        //              + Configs.ANCHOR_FORWARD * GameObject.Find("CenterEyeAnchor").transform.forward
+        //              - Configs.ANCHOR_DOWN * GameObject.Find("CenterEyeAnchor").transform.up;
+    }
+
+    //private void SaveStatus()
+    //{
+    //    string file_path = GetStatusFilePath();
+    //    using (StreamWriter statusLogger = new StreamWriter(file_path, false))
+    //    {
+    //        // More accurate way:
+    //        // The first line is the currentTaskCounter, so we can know what exactly the task is
+    //        // The second line is the block number
+    //        // The third line is the amplitude array and amplitude index
+    //        // The fouth line is the width array and width index
+    //        // The fifth line is the trial index
+    //        // More simpler way:
+    //        // We only need to know the currentTaskCounter, and blockCounter and restart the entire block
+    //        string[] status = new string[] { Time.time.ToString().Replace(",", "."), _currentTaskCounter.ToString(), blockIdx.ToString(), amplituteIdx.ToString(), widthIdx.ToString(), trialIdx.ToString() };
+
+    //        //int[] status = new int[] { techCounter, blockCounter - 1, trailCounter };
+    //        //string statustr = status.Aggregate("", (acc, x) => acc + x + " ");
+    //        statusLogger.WriteLine("{0} {1} {2} {3} {4} {5}", status[0], status[1], status[2], status[3], status[4], status[5]);
+    //        statusLogger.Flush();
+    //        if (Logger._instance != null && Logger._instance.GetLogger() != null)
+    //        {
+    //            Logger._instance.GetLogger().Close();
+    //        }
+    //        statusLogger.Close();
+    //    }
+
+    //    string studydata_file_path = GetStudyDataFilePath();
+    //    using (StreamWriter studyDataLogger = new StreamWriter(studydata_file_path, false))
+    //    {
+    //        // More accurate way:
+    //        // The first line is the currentTaskCounter, so we can know what exactly the task is
+    //        // The second line is the block number
+    //        // The third line is the amplitude array and amplitude index
+    //        // The fouth line is the width array and width index
+    //        // The fifth line is the trial index
+    //        // More simpler way:
+    //        // We only need to know the currentTaskCounter, and blockCounter and restart the entire block
+    //        string[] amplitude = new string[] { _amplitudes[blockIdx][0].ToString("F3"), _amplitudes[blockIdx][1].ToString("F3"), _amplitudes[blockIdx][2].ToString("F3") };
+    //        studyDataLogger.WriteLine("{0} {1} {2}", amplitude[0], amplitude[1], amplitude[2]);
+
+    //        string[] width = new string[] { _widths[blockIdx * 3 + amplituteIdx][0].ToString("F3"), _widths[blockIdx * 3 + amplituteIdx][1].ToString("F3") };
+    //        studyDataLogger.WriteLine("{0} {1}", width[0], width[1]);
+
+    //        string[] dirPrimary = new string[] { _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][0].ToString("F3").Replace(" ", string.Empty),
+    //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][1].ToString("F3").Replace(" ", string.Empty),
+    //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][2].ToString("F3").Replace(" ", string.Empty),
+    //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][3].ToString("F3").Replace(" ", string.Empty),
+    //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][4].ToString("F3").Replace(" ", string.Empty),
+    //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][5].ToString("F3").Replace(" ", string.Empty)};
+    //        string[] dirSecondary = new string[] {_dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][0].ToString("F3").Replace(" ", string.Empty),
+    //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][1].ToString("F3").Replace(" ", string.Empty),
+    //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][2].ToString("F3").Replace(" ", string.Empty),
+    //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][3].ToString("F3").Replace(" ", string.Empty),
+    //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][4].ToString("F3").Replace(" ", string.Empty),
+    //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][5].ToString("F3").Replace(" ", string.Empty)};
+
+    //        studyDataLogger.WriteLine("{0} {1} {2} {3} {4} {5}", dirPrimary[0], dirPrimary[1], dirPrimary[2], dirPrimary[3], dirPrimary[4], dirPrimary[5]);
+    //        studyDataLogger.WriteLine("{0} {1} {2} {3} {4} {5}", dirSecondary[0], dirSecondary[1], dirSecondary[2], dirSecondary[3], dirSecondary[4], dirSecondary[5]);
+
+    //        studyDataLogger.Flush();
+    //        if (Logger._instance != null && Logger._instance.GetLogger() != null)
+    //        {
+    //            Logger._instance.GetLogger().Close();
+    //        }
+    //        studyDataLogger.Close();
+    //    }
+    //}
+
+    //void OnDestroy()
+    //{
+    //    SaveStatus();
+    //}
+
+}

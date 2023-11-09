@@ -1,0 +1,219 @@
+[
+    {
+        "topLeftX": 0.00029239766081871346,
+        "topLeftY": 0.3035294117647059,
+        "bottomRightX": 0.06140350877192982,
+        "bottomRightY": 0.4505882352941176,
+        "key": "tab"
+    },
+    {
+        "topLeftX": 0.06842105263157895,
+        "topLeftY": 0.3023529411764706,
+        "bottomRightX": 0.10818713450292397,
+        "bottomRightY": 0.45176470588235296,
+        "key": "q"
+    },
+    {
+        "topLeftX": 0.1152046783625731,
+        "topLeftY": 0.3035294117647059,
+        "bottomRightX": 0.1543859649122807,
+        "bottomRightY": 0.44941176470588234,
+        "key": "w"
+    },
+    {
+        "topLeftX": 0.16169590643274853,
+        "topLeftY": 0.3035294117647059,
+        "bottomRightX": 0.20058479532163742,
+        "bottomRightY": 0.44941176470588234,
+        "key": "e"
+    },
+    {
+        "topLeftX": 0.20760233918128654,
+        "topLeftY": 0.3035294117647059,
+        "bottomRightX": 0.24619883040935672,
+        "bottomRightY": 0.4505882352941176,
+        "key": "r"
+    },
+    {
+        "topLeftX": 0.25321637426900584,
+        "topLeftY": 0.30117647058823527,
+        "bottomRightX": 0.29210526315789476,
+        "bottomRightY": 0.44823529411764707,
+        "key": "t"
+    },
+    {
+        "topLeftX": 0.29912280701754385,
+        "topLeftY": 0.30117647058823527,
+        "bottomRightX": 0.3368421052631579,
+        "bottomRightY": 0.44941176470588234,
+        "key": "y"
+    },
+    {
+        "topLeftX": 0.3441520467836257,
+        "topLeftY": 0.3,
+        "bottomRightX": 0.38333333333333336,
+        "bottomRightY": 0.44941176470588234,
+        "key": "u"
+    },
+    {
+        "topLeftX": 0.38918128654970763,
+        "topLeftY": 0.3,
+        "bottomRightX": 0.4280701754385965,
+        "bottomRightY": 0.44823529411764707,
+        "key": "i"
+    },
+    {
+        "topLeftX": 0.43391812865497076,
+        "topLeftY": 0.3023529411764706,
+        "bottomRightX": 0.47192982456140353,
+        "bottomRightY": 0.44588235294117645,
+        "key": "o"
+    },
+    {
+        "topLeftX": 0.47953216374269003,
+        "topLeftY": 0.3023529411764706,
+        "bottomRightX": 0.5175438596491229,
+        "bottomRightY": 0.4447058823529412,
+        "key": "p"
+    },
+    {
+        "topLeftX": 0.08011695906432749,
+        "topLeftY": 0.4811764705882353,
+        "bottomRightX": 0.12017543859649123,
+        "bottomRightY": 0.6294117647058823,
+        "key": "a"
+    },
+    {
+        "topLeftX": 0.1260233918128655,
+        "topLeftY": 0.4811764705882353,
+        "bottomRightX": 0.16608187134502925,
+        "bottomRightY": 0.6282352941176471,
+        "key": "s"
+    },
+    {
+        "topLeftX": 0.17339181286549707,
+        "topLeftY": 0.48,
+        "bottomRightX": 0.21228070175438596,
+        "bottomRightY": 0.6282352941176471,
+        "key": "d"
+    },
+    {
+        "topLeftX": 0.21929824561403508,
+        "topLeftY": 0.4788235294117647,
+        "bottomRightX": 0.25818713450292397,
+        "bottomRightY": 0.6270588235294118,
+        "key": "f"
+    },
+    {
+        "topLeftX": 0.26403508771929823,
+        "topLeftY": 0.4788235294117647,
+        "bottomRightX": 0.30321637426900583,
+        "bottomRightY": 0.6258823529411764,
+        "key": "g"
+    },
+    {
+        "topLeftX": 0.310233918128655,
+        "topLeftY": 0.4776470588235294,
+        "bottomRightX": 0.34883040935672516,
+        "bottomRightY": 0.6258823529411764,
+        "key": "h"
+    },
+    {
+        "topLeftX": 0.35526315789473684,
+        "topLeftY": 0.4776470588235294,
+        "bottomRightX": 0.39415204678362575,
+        "bottomRightY": 0.6235294117647059,
+        "key": "j"
+    },
+    {
+        "topLeftX": 0.40087719298245617,
+        "topLeftY": 0.4776470588235294,
+        "bottomRightX": 0.4394736842105263,
+        "bottomRightY": 0.6235294117647059,
+        "key": "k"
+    },
+    {
+        "topLeftX": 0.4456140350877193,
+        "topLeftY": 0.4764705882352941,
+        "bottomRightX": 0.48391812865497075,
+        "bottomRightY": 0.6211764705882353,
+        "key": "l"
+    },
+    {
+        "topLeftX": 0.10409356725146199,
+        "topLeftY": 0.6588235294117647,
+        "bottomRightX": 0.14385964912280702,
+        "bottomRightY": 0.8047058823529412,
+        "key": "z"
+    },
+    {
+        "topLeftX": 0.15,
+        "topLeftY": 0.6552941176470588,
+        "bottomRightX": 0.18947368421052632,
+        "bottomRightY": 0.8047058823529412,
+        "key": "x"
+    },
+    {
+        "topLeftX": 0.19707602339181288,
+        "topLeftY": 0.6576470588235294,
+        "bottomRightX": 0.23508771929824562,
+        "bottomRightY": 0.8035294117647059,
+        "key": "c"
+    },
+    {
+        "topLeftX": 0.24181286549707603,
+        "topLeftY": 0.6552941176470588,
+        "bottomRightX": 0.28099415204678363,
+        "bottomRightY": 0.8023529411764706,
+        "key": "v"
+    },
+    {
+        "topLeftX": 0.2885964912280702,
+        "topLeftY": 0.6576470588235294,
+        "bottomRightX": 0.3254385964912281,
+        "bottomRightY": 0.8023529411764706,
+        "key": "b"
+    },
+    {
+        "topLeftX": 0.3327485380116959,
+        "topLeftY": 0.6552941176470588,
+        "bottomRightX": 0.37222222222222223,
+        "bottomRightY": 0.8023529411764706,
+        "key": "n"
+    },
+    {
+        "topLeftX": 0.3786549707602339,
+        "topLeftY": 0.6541176470588236,
+        "bottomRightX": 0.4166666666666667,
+        "bottomRightY": 0.7964705882352942,
+        "key": "m"
+    },
+    {
+        "topLeftX": 0.0,
+        "topLeftY": 0.8376470588235294,
+        "bottomRightX": 0.062280701754385964,
+        "bottomRightY": 0.9964705882352941,
+        "key": "ctrl"
+    },
+    {
+        "topLeftX": 0.06812865497076023,
+        "topLeftY": 0.8376470588235294,
+        "bottomRightX": 0.12017543859649123,
+        "bottomRightY": 0.9976470588235294,
+        "key": "alt"
+    },
+    {
+        "topLeftX": 0.12660818713450292,
+        "topLeftY": 0.8352941176470589,
+        "bottomRightX": 0.18947368421052632,
+        "bottomRightY": 0.9976470588235294,
+        "key": "cmd"
+    },
+    {
+        "topLeftX": 0.19678362573099414,
+        "topLeftY": 0.8329411764705882,
+        "bottomRightX": 0.4614035087719298,
+        "bottomRightY": 0.9964705882352941,
+        "key": "space"
+    }
+]

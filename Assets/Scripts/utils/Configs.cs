@@ -1,0 +1,244 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+
+public static class Configs
+{
+    public struct EventParam
+    {
+        public string name;
+        public Int64 objectID;
+        public bool isDraggingLaunched;
+        public TouchDeviceEvents touchEvent;
+        public Vector2 touchPos;
+        public int oneAppIconIndex;
+        public string oneAppHueValue;
+
+        public EventParam(string n, 
+            Int64 id, 
+            bool dragLaunched, 
+            TouchDeviceEvents t, 
+            Vector2 pos,
+            int iconindex,
+            string huevalue)
+        {
+            name = n;
+            objectID = id;
+            isDraggingLaunched = dragLaunched;
+            touchEvent = t;
+            touchPos = pos;
+            oneAppIconIndex = iconindex;
+            oneAppHueValue = huevalue;
+        }
+    }
+
+    public static float CameraMaximumHeight = 0.8f;
+    public static float CameraMinimumHeight = 0.1f;
+
+    public static float ContentMaximumArea = 150000;
+    public static float ContentMinimumArea = 3000;
+
+    public static float CameraMargin = 50;
+
+    public static float CameraStateMagnThreshold = 0.001f;
+    public static float CameraStateTimeThreshold = 1.5f;
+    public static float CameraOrientationThreshold = 0.5f;
+
+    public static Color PublicSpaceColor = Color.cyan;
+    public static Color PersonalSpaceColor = Color.red;
+    public static Color AmbientSpaceColor = Color.yellow;
+    public static Color DefaultColor = Color.grey;
+
+
+    public enum CameraState
+    {
+        UNDEFINED,
+        STABLE,
+        MOVING,
+        STABLIZING,
+    }
+
+    public enum AnchorType
+    {
+        WORLD, // the content is absolute-anchord in the world
+        LAMP,  // the content is moving with camera, and it is invariant to camera rotation
+        HAND,   // the content is either world-anchord but re-appears when hands appear
+        UNDEFINED
+    }
+
+    public enum WolrdStatus
+    {
+        VISIBLE,
+        INVISIBLE
+    }
+
+    public enum SurfaceHitByCameraAngles
+    {
+        WALL_LOWER_MIN = 0,
+        WALL_LOWER_MAX = 45,
+        WALL_UPPER_MIN = 290,
+        WALL_UPPER_MAX = 360,
+        TABLE_MIN = 45,
+        TABLE_MAX = 90,
+        CEILING_MIN = 270,
+        CEILING_MAX = 290
+    }
+
+    public enum SurfaceHitByCamera
+    {
+        TABLE,
+        WALL,
+        CEILING,
+        MONITOR,
+        UNDEFINED
+    }
+
+    public enum ProximityState
+    {
+        LOW,
+        MEDIUM,
+        HIGH,
+        UNDEFINED
+    }
+
+    public enum InteractionSpace
+    {
+        PERSONAL,
+        PUBLIC,
+        AMBIENT,
+        UNDEFINED
+    }
+
+    public enum ButtonStatus
+    {
+        PRESSED,
+        RELEASED,
+        HELD,
+        UNDEFINED
+    }
+
+    public enum CursorStatus
+    {
+        TOUCH,
+        NOTOUCH
+    }
+
+    public enum DisplayStatus
+    {
+        RADAR,
+        HOVER,
+        FOCUS,
+        DRAG,
+        UNDEFINED
+    }
+
+    public enum TouchDeviceEvents
+    {
+        DOWN,
+        UP,
+        MOVE,
+        UNDEFINED
+    }
+
+    public enum WindowHistoryActions
+    {
+        LAUNCHED,
+        MOVED,
+        HIDDEN,
+        DISPLAYED,
+        RELOADED,
+    }
+
+    public enum CalibratedSurface
+    {
+        TABLE,
+        MONITOR,
+        WALL,
+        UNDEFINED
+    }
+
+    public enum PointingDevice
+    {
+        PEN,
+        FINGER
+    }
+
+    public struct WindowHistoryStates
+    {
+        public Vector3 position;
+        public Quaternion quaternion;
+        public Vector3 scale;
+        public InteractionSpace iSpace;
+
+        public WindowHistoryStates(Vector3 v, Quaternion q, Vector3 s, InteractionSpace space)
+        {
+            this.position = v;
+            this.quaternion = q;
+            this.scale = s;
+            this.iSpace = space;
+        }
+    }
+
+    public enum MANIPULATION
+    {
+        SCROLL = 0,
+        SCALE = 1,
+        TILT = 2,
+        ANYFORM = 3,
+        DEFAULT = -1
+    }
+
+    public enum TARGETTYPE
+    {
+        PK = 0, // Target with prior knowledge
+        NONPK = 1, // Target without prior knowledge
+    }
+
+    public enum TRIALSTAGE
+    {
+        INITIAL2UNKNOWN = 0,
+        KNOWN2INITIAL = 1
+    }
+
+    public enum STUDYTYPE
+    {
+        CONSTRAINED = 0,
+        FREE = 1
+    }
+
+    //public static Dictionary<int, List<MANIPULATION>> TaskBalance = new Dictionary<int, List<MANIPULATION>>
+    //{
+    //    // Latin Square
+    //    [0] = new List<MANIPULATION> { MANIPULATION.SCROLL, MANIPULATION.SCALE, MANIPULATION.TILT,},
+    //    [1] = new List<MANIPULATION> { MANIPULATION.TILT, MANIPULATION.SCROLL, MANIPULATION.SCALE },
+    //    [2] = new List<MANIPULATION> { MANIPULATION.SCALE, MANIPULATION.TILT, MANIPULATION.SCROLL },
+    //};
+
+    public static Dictionary<int, List<MANIPULATION>> TaskBalance = new Dictionary<int, List<MANIPULATION>>
+    {
+        // Latin Square
+        [0] = new List<MANIPULATION> { MANIPULATION.SCROLL},
+    };
+
+    public const int NUM_MANIPULATIONS = 3;
+    public const int NUM_BLOCKS = 1;
+    public static int NUM_TRIALS = 4;
+    public static Vector3 ANCHOR_POS = new Vector3(0f, 0.7f, 0.4f);
+    public static float ANCHOR_DOWN = 0.2f;
+    public static float ANCHOR_FORWARD = 0.35f;
+
+    public static float TIME_INSTRUCTION = 10f;
+    public static float TIME_BLOCK = 5f;
+    public static float TIME_TASK = 30f;
+    public static float TIME_TASK_DESC = 10f;
+
+    public static float[] AMPLITUDEs = { 0.2f }; // {0.09f, 0.125f, 0.16f}; // {0.1f, 0.2f, 0.3f};
+    public static float[] WIDTHs = { 5f };// { 0.03f, 0.05f}; // { 0.04f, 0.08f, 0.12f};
+
+    public static int[] TRAIL_ORDERs = Enumerable.Range(0, NUM_TRIALS).ToArray();
+
+    public static int NUM_TOTAL_TRIALS = NUM_TRIALS * AMPLITUDEs.Length * WIDTHs.Length;
+
+}

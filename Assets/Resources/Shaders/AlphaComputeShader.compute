@@ -1,0 +1,17 @@
+// AlphaComputeShader.compute
+#pragma kernel CSMain
+
+// Define a StructuredBuffer to store alpha values
+StructuredBuffer<float> AlphaBuffer;
+// Define a RWStructuredBuffer to write computed alpha values
+RWStructuredBuffer<float> ResultBuffer;
+
+[numthreads(1, 1, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    // Retrieve alpha value from AlphaBuffer for the current vertex
+    float alpha = AlphaBuffer[id.x];
+
+    // Store the final alpha value in ResultBuffer
+    ResultBuffer[id.x] = alpha;
+}
