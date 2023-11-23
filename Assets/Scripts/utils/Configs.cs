@@ -224,7 +224,7 @@ public static class Configs
 
     public const int NUM_MANIPULATIONS = 3;
     public const int NUM_BLOCKS = 1;
-    public static int NUM_TRIALS = 4;
+    public static int NUM_TRIALS = 13;
     public static Vector3 ANCHOR_POS = new Vector3(0f, 0.7f, 0.4f);
     public static float ANCHOR_DOWN = 0.2f;
     public static float ANCHOR_FORWARD = 0.35f;
@@ -234,8 +234,8 @@ public static class Configs
     public static float TIME_TASK = 30f;
     public static float TIME_TASK_DESC = 10f;
 
-    public static float[] AMPLITUDEs = { 0.2f }; // {0.09f, 0.125f, 0.16f}; // {0.1f, 0.2f, 0.3f};
-    public static float[] WIDTHs = { 5f };// { 0.03f, 0.05f}; // { 0.04f, 0.08f, 0.12f};
+    public static float[] AMPLITUDEs = { 0.32f }; // {0.09f, 0.125f, 0.16f}; // {0.1f, 0.2f, 0.3f};
+    public static float[] WIDTHs = { 4f };// { 0.03f, 0.05f}; // { 0.04f, 0.08f, 0.12f};
 
     public static int[] TRAIL_ORDERs = Enumerable.Range(0, NUM_TRIALS).ToArray();
 

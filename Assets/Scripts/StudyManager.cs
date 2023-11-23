@@ -88,6 +88,8 @@ public class StudyManager : Singleton<StudyManager>
     private int m_trialIdx = 0;
     private int m_trialNum = 0;
 
+
+    private Vector3 m_virtualSpaceCenter = Vector3.zero;
     // Tasks
     public Configs.MANIPULATION m_Manipulation = Configs.MANIPULATION.SCROLL;
     private int m_ManipulationCounter;
@@ -248,18 +250,22 @@ public class StudyManager : Singleton<StudyManager>
 
         m_targets.Clear();
 
-        Destroy(m_Anchor);
+        //Destroy(m_Anchor);
 
-        m_Anchor = null;
+        //m_Anchor = null;
     }
 
     private Vector3[] GenerateTargetsLocations(float amplitude)
     {
+
+
+
         Vector3[] locs = new Vector3[Configs.NUM_TRIALS];
+        float d = amplitude / (2 * Mathf.Sin(Mathf.Deg2Rad * (180f / Configs.NUM_TRIALS * ((Configs.NUM_TRIALS - 1) / 2))));
         for (int i = 0; i < Configs.NUM_TRIALS; i++)
         {
-            float angle = (360.0f / (float)Configs.NUM_TRIALS ) * i; // calculate the offset
-            Vector3 offset = Quaternion.Euler(0, angle, 0) * Vector3.forward * amplitude;
+            float angle = (360.0f / (float)Configs.NUM_TRIALS) * i; // calculate the offset
+            Vector3 offset = Quaternion.Euler(0, angle, 0) * Vector3.forward * d;
             locs[i] = m_Anchor.transform.position + offset;
         }
 
@@ -274,10 +280,10 @@ public class StudyManager : Singleton<StudyManager>
             RepositionPeepholeDevice();
         }
 
-        if (m_Anchor == null)
-        {
-            GenerateStartAnchorTarget();
-        }
+        //if (m_Anchor == null)
+        //{
+        //    GenerateStartAnchorTarget();
+        //}
  
         for (int b = 0; b < m_blockNum; b++)
         {
@@ -341,8 +347,26 @@ public class StudyManager : Singleton<StudyManager>
                             "_Trial_" + t.ToString() +
                             "_Amplitude_" + shuffleAmplitude[a].ToString().Replace(",", ".") +
                             "_Width_" + shuffleWidth[w].ToString().Replace(",", ".");
-                        target.SetActive(false);
+                        // target.SetActive(false);
                         _ptw.Add(target);
+                    }
+
+                    for (int i = 0; i < m_trialNum; i++)
+                    {
+                        for (int j = i+1; j < m_trialNum; j++)
+                        {
+                            if (Mathf.Abs(Vector3.Distance(_ptw[i].transform.position, _ptw[j].transform.position) - shuffleAmplitude[a]) < 0.00001f)
+                            {
+                                if (_ptw[i].TryGetComponent<TargetSelectable>(out var tselect)) {
+                                    tselect.AddNeighbors(_ptw[j]);
+                                }
+                            }
+                        }
+                    }
+
+                    foreach (GameObject target in _ptw)
+                    {
+                        target.SetActive(false);
                     }
 
                     _pta.Add(_ptw);

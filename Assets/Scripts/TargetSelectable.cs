@@ -23,6 +23,8 @@ public class TargetSelectable : MonoBehaviour
     [SerializeField]
     private Material m_UnSelectedUnHoverred;
 
+    private HashSet<GameObject> m_neighbors = new HashSet<GameObject>(); 
+
     private void OnEnable()
     {        
     }
@@ -31,12 +33,38 @@ public class TargetSelectable : MonoBehaviour
     void Start()
     {
         m_Render = GetComponent<MeshRenderer>();
+
     }
 
     // Update is called once per frame
     void Update()
     {
         
+    }
+
+    public void AddNeighbors(GameObject t)
+    {
+        if (!m_neighbors.Contains(t))
+        {
+            m_neighbors.Add(t);
+        }
+    }
+
+    public GameObject GetNextNeighbor()
+    {
+        GameObject next = null;
+        foreach (GameObject t in m_neighbors)
+        {
+            if (t.TryGetComponent<TargetSelectable>(out var tselect))
+            {
+                if (!tselect.Selected)
+                {
+                    next = t;
+                }
+            }
+        }
+
+        return next;
     }
 
     public void OnSelect()
