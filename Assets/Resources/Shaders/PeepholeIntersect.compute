@@ -1,0 +1,30 @@
+// PeepholeIntersect.compute
+
+#pragma kernel CSMain
+
+RWStructuredBuffer<float> _AlphaBuffer;
+StructuredBuffer<float3> _ObjectVertices;
+StructuredBuffer<float3> _ColliderVertices;
+
+[numthreads(128, 1, 1)]
+void CSMain(uint3 id : SV_DispatchThreadID)
+{
+    float3 objectVertexPos = _ObjectVertices[id.x];
+
+    bool isIntersected = false;
+    for (uint i = 0; i < _ColliderVertices.Length; ++i)
+    {
+        float3 colliderVertexPos = _ColliderVertices[i];
+
+        // Your intersection check logic here
+        // For simplicity, assuming a simple distance threshold check
+        if (length(objectVertexPos - colliderVertexPos) < 0.001)
+        {
+            isIntersected = true;
+            break;
+        }
+    }
+
+    // Store the result with alpha value 1 for collision, 0 otherwise
+    _AlphaBuffer[id.x] = float(isIntersected ? 1.0 : 0.0);
+}

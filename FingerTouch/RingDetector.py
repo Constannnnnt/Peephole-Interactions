@@ -1,16 +1,20 @@
-import hid
-import pyqtgraph as pg
-from pyqtgraph.Qt import QtWidgets, QtGui, QtCore
-from datetime import datetime
-from scipy.ndimage import gaussian_filter1d
-from scipy.signal import savgol_filter
-import numpy as np
-from functools import reduce
-import statistics
-import pywt
-import queue
-from PyEMD import EMD
 import math
+import queue
+import statistics
+import time
+from datetime import datetime
+from functools import reduce
+
+import hid
+import matplotlib.pyplot as plt
+import numpy as np
+import pyqtgraph as pg
+import pywt
+from PyEMD import EMD
+from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
+from scipy.ndimage import gaussian_filter1d
+from scipy.signal import correlate, find_peaks, savgol_filter
+from scipy.stats import norm
 
 vendor_id = 0x2341  # Replace with your actual vendor ID
 product_id = 0x8054  # Replace with your actual product ID
@@ -29,10 +33,27 @@ curve5 = plot.plot(pen="purple")
 time_data = []
 value_data = queue.Queue(maxsize=300)
 
+peak_counter = 0
 # Find and open the HID device
 device = hid.device()
 device.open(vendor_id, product_id)
 device.set_nonblocking(1)
+
+class PeakDetector:
+    def __init__(self, min_timespan):
+        self.min_timespan = min_timespan
+        self.last_peak_time = None
+
+    def detect(self, peaks, times):
+        detected_peaks = []
+        for peak, time in zip(peaks, times):
+            if self.last_peak_time is None or (time - self.last_peak_time) * 1000 >= self.min_timespan:
+                detected_peaks.append(peak)
+                self.last_peak_time = time
+            
+        return detected_peaks
+
+detector = PeakDetector(min_timespan=300.0)  # Change 1.0 to your desired time-span
 
 def detect_peaks_fft(signal, threshold=0.9):
     fft_result = np.fft.fft(signal)
@@ -136,13 +157,28 @@ def exponential_moving_average(data, window_size, weighting_factor=0.1):
 # Function to update the plot with new data
 def update_plot():
     global time_data, value_data
+    global detector
+    global peak_counter
+    # # Define the parameters of the normal distribution
+    # mu = 0    # mean
+    # sigma = 1 # standard deviation
 
+    # # Generate the x values
+    # x = np.linspace(mu - 3*sigma, mu + 3*sigma, 30)
+
+    # # Generate the y values according to the normal distribution
+    # y = norm.pdf(x, mu, sigma)
+
+    # # Now 'y' is your template signal
+    # template = y
     # Read data from the HID device
     data = device.read(1)  # Adjust the buffer size as needed
+    threshold = 1
+    threshold_window_size = 3
 
     if data:
         # Process the received data
-        data[0] -= 21
+        data[0] -= 11
         if (len(time_data) < 300):
             time_data.append(len(time_data))
         value_data.put(data[0])  # Assuming the first byte of data is the value
@@ -150,24 +186,42 @@ def update_plot():
         value_list = list(value_data.queue)
         
         # double gaussain filter to stablize the value 
-        y3 = gaussian_filter1d(value_list, 3)
-        y3 = gaussian_filter1d(y3, 6)
+        # y3 = gaussian_filter1d(value_list, 3)
+        # y3 = gaussian_filter1d(y3, 6)
         # y3 = list(map(lambda x: math.log(x + 1), y3))
-        # y6 = gaussian_filter1d(value_list, 6)
-        # savgol_v = savgol_filter(value_data, 5, 2, mode='nearest')
-        mv = moving_average(y3, 50)
+        y6 = gaussian_filter1d(value_list, 5)
+        true_peaks = np.where(np.abs(y6) > threshold)[0]
+        if (len(true_peaks) > threshold_window_size):
+            detected_peaks = detector.detect(true_peaks, [time.time()])
+            if (len(detected_peaks) > 0):
+                print("peaks {}".format(peak_counter + 1))
+                peak_counter += 1
+
+            with value_data.mutex:
+                value_data.queue.clear()
+                time_data.clear()
+            
+        # mv = moving_average(y3, 50)
         # emv = exponential_moving_average(y3, 5)
         # d1 = denoise_wavelet_threshold(y3)
         
         # p_localmax = find_local_maxima(y3)
-        # p_cwt = find_peaks_cwt(y3)
+        p_cwt = find_peaks_cwt(y6)
         # p_emd = find_peaks_emd(y3)
         # p_segments = find_peaks_segments(y3)
         
-        # if len(time_data) > 1000:
-            # print(reduce(lambda a, b: a + b, value_data) / len(value_data) )
-            # print(statistics.pstdev(value_data))
-            # time_data.clear()
+        # print("localmax: ------------------------------")
+        # print(p_localmax)
+\
+        # print("emd: ------------------------------")
+        # print(p_emd)
+        # print("segments: ------------------------------")
+        # print(p_segments)
+        
+        # if len(time_data) == 300:
+        #     print(reduce(lambda a, b: a + b, value_list) / len(value_list) )
+        #     print(statistics.pstdev(value_list))
+        #     time_data.clear()
             # value_data.clear()
             # y3.clear()
             # y6.clear()
@@ -180,11 +234,11 @@ def update_plot():
         #     value_data.pop(0)
 
         # Update the plot
-        curve1.setData(time_data, list(value_data.queue))
+        # curve1.setData(time_data, list(value_data.queue))
         # curve1.setData(time_data, mv)
         # curve1.setData(time_data, emv)
-        # curve2.setData(time_data, y3)
-        # curve3.setData(time_data, y6)
+        curve2.setData(time_data, y6)
+        # curve3.setData(time_data, savgol_v)
         # curve4.setData(time_data, mv)
         # curve5.setData(time_data, d1)
         

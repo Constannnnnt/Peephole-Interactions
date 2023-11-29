@@ -9,7 +9,10 @@ using System.Threading;
 using UnityEngine;
 using MathNet.Numerics;
 using MathNet.Numerics.LinearAlgebra;
-using MathNet.Filtering;
+using MathNet.Filtering.Windowing;
+using MathNet.Numerics.Integration;
+using MathNet.Numerics.Statistics;
+using UnityEngine.Windows;
 
 public class RingDetector : MonoBehaviour
 {
@@ -56,18 +59,48 @@ public class RingDetector : MonoBehaviour
     private readonly Queue<Action> _mainThreadActions = new Queue<Action>();
 
     private Thread m_eventThread;
-    private bool m_mainthread_running = false;
+    public bool mainthread_running = false;
 
-    private int m_windowSize = 20;  // Window size for smoothing
-    private int m_polynomialOrder = 5;  // Polynomial order for smoothing
-    public double peakDistanceFactor = 1.5;  // Adjust as needed
+    private int m_queueSize = 150;  // Window size for smoothing
 
     private List<double> m_touches = new List<double>();
     private List<double> m_touchesTimes = new List<double>();
     private Queue<double> m_signalsWindow = new Queue<double>();
+    private GaussWindow m_gaussWindow = new GaussWindow(5);
+    private double[] m_gaussianWindow;
+    private class TouchDetector
+    {
+        private double min_timespan;
+        private double? last_peak_time;
 
-    public float disconnect_button_seconds = 1500f;
-    public float connect_lamp_cursor_seconds = 3000f;
+        public TouchDetector(double min_timespan)
+        {
+            this.min_timespan = min_timespan;
+            this.last_peak_time = null;
+        }
+
+        public List<int> Detect(int[] peaks, double time)
+        {
+            List<int> detected_peaks = new List<int>();
+            for (int i = 0; i < peaks.Length; i++)
+            {
+                // actually, this only applies for the signal at the first index
+                if (this.last_peak_time == null || (time - this.last_peak_time) >= this.min_timespan)
+                {
+                    detected_peaks.Add(peaks[i]);
+                    this.last_peak_time = time;
+                    break;
+                }
+            }
+            return detected_peaks;
+        }
+    }
+
+    private TouchDetector m_touchDetector;
+    [Tooltip("The signal amplitude (height) of the peak signals")]
+    public double peak_threshold = 1.0d;
+    [Tooltip("The window threshold size (width) of the peak signals")]
+    public int peak_threshold_window = 3;
 
     private void Awake()
     {
@@ -75,9 +108,10 @@ public class RingDetector : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
+        m_touchDetector = new TouchDetector(350);
+        m_gaussianWindow = m_gaussWindow.CopyToArray();
 
-
-        m_mainthread_running = true;
+        mainthread_running = true;
         m_eventThread = new Thread(Listen2ButtonEvents);
 
         m_eventThread.IsBackground = true;
@@ -101,78 +135,102 @@ public class RingDetector : MonoBehaviour
         }
     }
 
-    static bool IsPeak(double currentValue, double[] data, List<double> peakTimes, double peakDistanceFactor)
+    // This gaussian filter is based on the python implementation: https://docs.scipy.org/doc/scipy/reference/generated/scipy.ndimage.gaussian_filter1d.html
+    public double[] GaussianFilter1D(double[] values, double sigma)
     {
-        // Check if the current value is a local peak
-        if (currentValue > data[0] && currentValue > data[data.Length - 1])
+        int size = values.Length;
+        double[] output = new double[size];
+        double sigmaSq = sigma * sigma;
+        int radius = (int)(4.0 * sigma + 0.5);
+
+        for (int i = 0; i < size; i++)
         {
-            double t = (double)DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1)).TotalMilliseconds;
-            // Check if the detected peak is far enough from the previous peaks
-            if (peakTimes.Count == 0 || t - peakTimes[^1] >= CalculateDynamicPeakDistance(peakTimes, peakDistanceFactor))
+            double sum = 0;
+            double weightSum = 0;
+            for (int j = i - radius; j <= i + radius; j++)
             {
-                return true;
+                if (j >= 0 && j < size)
+                {
+                    double weight = Math.Exp(-(j - i) * (j - i) / (2 * sigmaSq));
+                    sum += weight * values[j];
+                    weightSum += weight;
+                }
+            }
+            output[i] = sum / weightSum;
+        }
+
+        return output;
+    }
+
+    public double[] ApplyGaussianFilter(double[] data)
+    {
+        // Apply the window to the data
+        double[] filteredData = new double[data.Length];
+        for (int i = 0; i < data.Length; i++)
+        {
+            for (int j = 0; j < m_gaussianWindow.Length; j++)
+            {
+                if (i - j >= 0 && i - j < data.Length)
+                {
+                    filteredData[i] += data[i - j] * m_gaussianWindow[j];
+                }
             }
         }
 
-        return false;
-    }
-
-    // Calculate the dynamic minimum peak distance based on the average time between peaks
-    static int CalculateDynamicPeakDistance(List<double> peakTimes, double peakDistanceFactor)
-    {
-        if (peakTimes.Count >= 2)
-        {
-            double averageTimeBetweenPeaks = (peakTimes[^1] - peakTimes[0]) / (peakTimes.Count - 1);
-            return (int)(averageTimeBetweenPeaks * peakDistanceFactor);
-        }
-
-        // Default value if there are not enough peaks for calculation
-        return 1;
-    }
-
-    // Savitzky-Golay filter for smoothing
-    static double[] SavitzkyGolaySmooth(double[] data, int polynomialOrder)
-    {
-
-        // Apply Savitzky-Golay smoothing
-        var filteredSignal = data;
-
-        // Convert the result back to an array
-        return filteredSignal;
+        return filteredData;
     }
 
     void Listen2ButtonEvents()
     {
-        List<double> released_time = new List<double>();
+        Debug.Log("Listening to events");
 
-        while (m_mainthread_running)
+        while (mainthread_running)
         {
-            Debug.Log("Listening to events");
             double signal = (double)GetButtonEvent(1);
 
+            // empirical value obtained by placing the static ring at the table surface
+            signal -= 11;
+
+            double[] signalsArray;
             // Add the processed signal to the data window
-            m_signalsWindow.Enqueue(signal);
-
-            // Check if the data window is filled
-            if (m_signalsWindow.Count >= m_windowSize)
+            lock(_thread_lock)
             {
-                // Smooth the signal using Savitzky-Golay filter
-                double[] smoothedData = SavitzkyGolaySmooth(m_signalsWindow.ToArray(), m_polynomialOrder);
-
-                // Apply peak detection
-                if (IsPeak(smoothedData[m_windowSize / 2], smoothedData, m_touchesTimes, peakDistanceFactor))
-                {
-                    m_touches.Add(smoothedData[m_windowSize / 2]);
-                    m_touchesTimes.Add((double)DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1)).TotalMilliseconds);  // Record the time of the detected peak
-
-                    // Add your other processing logic here
-
-                    Debug.Log("Touch");
-                }
-
-                // Remove the oldest data point to maintain the window size
-                m_signalsWindow.Dequeue();
+                m_signalsWindow.Enqueue(signal);
+                signalsArray = m_signalsWindow.ToArray();
             }
+
+            double[] gaussianFilteredSignals = GaussianFilter1D(signalsArray, 5);
+
+            int[] peaks_indexes = Enumerable.Range(0, gaussianFilteredSignals.Length)
+                           .Where(i => gaussianFilteredSignals[i] > peak_threshold)
+                           .ToArray();
+
+            if (peaks_indexes.Length > peak_threshold_window)
+            {
+                double touchTime = (double)DateTime.UtcNow.Subtract(new DateTime(1970, 1, 1)).TotalMilliseconds;
+                List<int> detected_indexes = m_touchDetector.Detect(peaks_indexes, touchTime);
+
+                if (detected_indexes.Count > 0)
+                {
+                    Debug.Log("Touch Detect");
+
+                    lock (_thread_lock)
+                    {
+                        m_signalsWindow.Clear();
+                    }
+                }
+            }
+
+            lock (_thread_lock)
+            {
+                // Check if the data window is filled
+                if (m_signalsWindow.Count >= m_queueSize)
+                {
+                    // Remove the oldest data point to maintain the window size
+                    m_signalsWindow.Clear();
+                }
+            }
+
 
             // accept signals first and store them in the buffer
             // emit signals based on the events in the buffer
