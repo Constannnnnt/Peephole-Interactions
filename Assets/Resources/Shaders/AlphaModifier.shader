@@ -11,10 +11,10 @@ Shader "Custom/AlphaShader"
         Tags { "RenderType" = "Transparent" "Queue" = "Transparent" }
         LOD 300
         ZWrite Off // Disable writing to the depth buffer
+        Blend SrcAlpha OneMinusSrcAlpha
 
         Pass
         {
-            Blend SrcAlpha OneMinusSrcAlpha
             CGPROGRAM
 
             #pragma vertex vert

@@ -19,11 +19,9 @@ public class PeepholeIntersect : MonoBehaviour
     private ComputeBuffer m_VertexBuffer;
     private ComputeBuffer m_PeepholeVertexBuffer;
     private int kernelIndex;
-    private Color m_currentColor;
 
     [SerializeField]
     private GameObject m_peephole_window;
-
 
     void Start()
     {
@@ -60,6 +58,10 @@ public class PeepholeIntersect : MonoBehaviour
     }
 
 
+    public void UpdateMaterialBuffer()
+    {
+        GetComponent<MeshRenderer>().material.SetBuffer("_AlphaBuffer", m_resultBuffer);
+    }
 
     private void UpdateVertex()
     {

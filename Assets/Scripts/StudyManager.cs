@@ -218,7 +218,7 @@ public class StudyManager : Singleton<StudyManager>
     private void GenerateStartAnchorTarget()
     {
         m_Anchor = Instantiate(m_target);
-        m_Anchor.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
+        //m_Anchor.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
         m_Anchor.name = "Start Target";
 
         // test position now
@@ -330,7 +330,7 @@ public class StudyManager : Singleton<StudyManager>
                     for (int t = 0; t < m_trialNum; t++)
                     {
                         GameObject target = Instantiate(m_target);
-                        target.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
+                        //target.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
                         if (target.TryGetComponent<TargetSelectable>(out var ts))
                         {
                             ts.TargetType = Configs.TARGETTYPE.NONPK;
