@@ -30,7 +30,7 @@ public class Logger : Singleton<Logger>
         return logger;
     }
 
-    public void LogParticipantInformation(int pid, Configs.MANIPULATION[] tasks)
+    public void LogParticipantInformation(int pid, Configs.EXPTASK1[] tasks)
     {
         LogSchema();
 

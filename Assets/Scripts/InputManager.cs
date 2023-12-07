@@ -4,8 +4,10 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 
-public class InputManager : MonoBehaviour
+public class InputManager : Singleton<InputManager>
 {
+    private static InputManager instance;
+
     [SerializeField]
     private GameObject m_LeftController;
     [SerializeField]

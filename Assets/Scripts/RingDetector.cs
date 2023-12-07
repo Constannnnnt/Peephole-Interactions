@@ -14,6 +14,7 @@ using MathNet.Numerics.Integration;
 using MathNet.Numerics.Statistics;
 using UnityEngine.Windows;
 
+
 public class RingDetector : MonoBehaviour
 {
     // https://forum.unity.com/threads/dllnotfoundexception-when-depend-on-another-dll.31083/#post-1042180
@@ -101,6 +102,10 @@ public class RingDetector : MonoBehaviour
     public double peak_threshold = 1.0d;
     [Tooltip("The window threshold size (width) of the peak signals")]
     public int peak_threshold_window = 3;
+
+
+    private OneEuroFilter m_oneEuroFilter; 
+
 
     private void Awake()
     {

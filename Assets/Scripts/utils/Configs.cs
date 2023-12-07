@@ -190,6 +190,12 @@ public static class Configs
         DEFAULT = -1
     }
 
+    public enum SELECTION
+    {
+        COUPLED = 0,
+        DECOUPLED = 1
+    }
+
     public enum TARGETTYPE
     {
         PK = 0, // Target with prior knowledge
@@ -216,13 +222,57 @@ public static class Configs
     //    [2] = new List<MANIPULATION> { MANIPULATION.SCALE, MANIPULATION.TILT, MANIPULATION.SCROLL },
     //};
 
-    public static Dictionary<int, List<MANIPULATION>> TaskBalance = new Dictionary<int, List<MANIPULATION>>
+    public struct EXPTASK1
     {
-        // Latin Square
-        [0] = new List<MANIPULATION> { MANIPULATION.SCROLL},
+        public MANIPULATION manipulation;
+        public SELECTION selection;
+
+        public EXPTASK1(MANIPULATION m, SELECTION s)
+        {
+            manipulation = m;
+            selection = s;
+        }
+
+        public MANIPULATION GetMANIPULATION()
+        {
+            return manipulation;
+        }
+
+        public SELECTION GetSELECTION()
+        {
+            return selection;
+        }
+    }
+
+    public static Dictionary<int, List<EXPTASK1>> TaskBalance = new Dictionary<int, List<EXPTASK1>>
+    {
+        // Factorial Latin Square
+        [0] = new List<EXPTASK1> { new EXPTASK1(Configs.MANIPULATION.SCROLL, Configs.SELECTION.COUPLED),
+                                   new EXPTASK1(Configs.MANIPULATION.TILT, Configs.SELECTION.COUPLED)},
     };
 
-    public const int NUM_MANIPULATIONS = 3;
+    //public static Dictionary<int, List<EXPTASK1>> TaskBalance = new Dictionary<int, List<EXPTASK1>>
+    //{
+    //    // Factorial Latin Square
+    //    [0] = new List<EXPTASK1> { new EXPTASK1(Configs.MANIPULATION.SCROLL, Configs.SELECTION.COUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.SCROLL, Configs.SELECTION.DECOUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.TILT, Configs.SELECTION.COUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.TILT, Configs.SELECTION.DECOUPLED)},
+    //    [1] = new List<EXPTASK1> { new EXPTASK1(Configs.MANIPULATION.SCROLL, Configs.SELECTION.DECOUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.TILT, Configs.SELECTION.COUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.TILT, Configs.SELECTION.DECOUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.SCROLL, Configs.SELECTION.COUPLED)},
+    //    [2] = new List<EXPTASK1> { new EXPTASK1(Configs.MANIPULATION.TILT, Configs.SELECTION.COUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.TILT, Configs.SELECTION.DECOUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.SCROLL, Configs.SELECTION.COUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.SCROLL, Configs.SELECTION.DECOUPLED)},
+    //    [3] = new List<EXPTASK1> { new EXPTASK1(Configs.MANIPULATION.TILT, Configs.SELECTION.DECOUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.SCROLL, Configs.SELECTION.COUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.SCROLL, Configs.SELECTION.DECOUPLED),
+    //                               new EXPTASK1(Configs.MANIPULATION.TILT, Configs.SELECTION.COUPLED)},
+    //};
+
+    public static int NUM_TASKs = TaskBalance[0].Count;
     public const int NUM_BLOCKS = 1;
     public static int NUM_TRIALS = 13;
     public static Vector3 ANCHOR_POS = new Vector3(0f, 0.7f, 0.4f);
@@ -234,8 +284,12 @@ public static class Configs
     public static float TIME_TASK = 30f;
     public static float TIME_TASK_DESC = 10f;
 
-    public static float[] AMPLITUDEs = { 0.32f }; // {0.09f, 0.125f, 0.16f}; // {0.1f, 0.2f, 0.3f};
+    public static float[] AMPLITUDEs = { 0.32f}; // {0.09f, 0.125f, 0.16f}; // {0.1f, 0.2f, 0.3f};
     public static float[] WIDTHs = { 4f };// { 0.03f, 0.05f}; // { 0.04f, 0.08f, 0.12f};
+    public static float[] SIZEs = { 16f };
+    public static Dictionary<float, Tuple<float, float>> IDs = AMPLITUDEs
+            .SelectMany(amplitude => WIDTHs, (amplitude, width) => new { Key = Mathf.Log(((amplitude * 100) / width + 1), 2), Value = new Tuple<float, float>(amplitude, width) })
+            .ToDictionary(pair => pair.Key, pair => pair.Value);
 
     public static int[] TRAIL_ORDERs = Enumerable.Range(0, NUM_TRIALS).ToArray();
 

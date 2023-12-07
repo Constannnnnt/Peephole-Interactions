@@ -7,7 +7,7 @@ Material:
   m_CorrespondingSourceObject: {fileID: 0}
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
-  m_Name: Peephole Hovered
+  m_Name: Peephole NextHoverred
   m_Shader: {fileID: 4800000, guid: 94f014cfda3e00447b46304900c04eba, type: 3}
   m_Parent: {fileID: 0}
   m_ModifiedSerializedProperties: 0
@@ -153,14 +153,14 @@ Material:
     - MyLightDirection: {r: 0.00000055712934, g: 0.9991897, b: -0.040246606, a: 0}
     - MyLightPosition: {r: 0.413, g: 0.0348, b: 0.001, a: 0}
     - _CameraFadeParams: {r: 0, g: Infinity, b: 0, a: 0}
-    - _Color: {r: 0.19339621, g: 0.6452635, b: 1, a: 1}
+    - _Color: {r: 1, g: 0.6039216, b: 0.29803923, a: 1}
     - _ColorAddSubDiff: {r: 0, g: 0, b: 0, a: 0}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _KeyboardPosition: {r: 0, g: 0, b: 0, a: 0}
     - _KeyboardRotation: {r: 0, g: 0, b: 0, a: 0}
     - _KeyboardScale: {r: 1, g: 1, b: 1, a: 0}
     - _LightDirection: {r: -0, g: 1.0000001, b: 0.00000011920929, a: 0}
-    - _LightPosition: {r: 0.40519726, g: 0.0348, b: 0.03515925, a: 0}
+    - _LightPosition: {r: 0.42645675, g: 0.0348, b: 0.05592946, a: 0}
     - _SoftParticleFadeParams: {r: 0, g: 0, b: 0, a: 0}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
     - _TintColor: {r: 0.5, g: 0.5, b: 0.5, a: 0.5}

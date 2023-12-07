@@ -174,8 +174,8 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
-      - m_Target: {fileID: -8359532290810868945}
-        m_TargetAssemblyTypeName: PeepholeIntersect, Assembly-CSharp
+      - m_Target: {fileID: 8140914987182126305}
+        m_TargetAssemblyTypeName: TargetSelectable, Assembly-CSharp
         m_MethodName: UpdateMaterialBuffer
         m_Mode: 1
         m_Arguments:
@@ -201,8 +201,8 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
-      - m_Target: {fileID: -8359532290810868945}
-        m_TargetAssemblyTypeName: PeepholeIntersect, Assembly-CSharp
+      - m_Target: {fileID: 8140914987182126305}
+        m_TargetAssemblyTypeName: TargetSelectable, Assembly-CSharp
         m_MethodName: UpdateMaterialBuffer
         m_Mode: 1
         m_Arguments:
@@ -240,8 +240,8 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
-      - m_Target: {fileID: -8359532290810868945}
-        m_TargetAssemblyTypeName: PeepholeIntersect, Assembly-CSharp
+      - m_Target: {fileID: 8140914987182126305}
+        m_TargetAssemblyTypeName: TargetSelectable, Assembly-CSharp
         m_MethodName: UpdateMaterialBuffer
         m_Mode: 1
         m_Arguments:
@@ -293,12 +293,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b77ffdb4acf0dba4dadc27eb88a07de0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
-  TargetType: 0
   m_PeepholeReveal: {fileID: 7732651494943104717}
-  m_SelectedUnHoverred: {fileID: 2100000, guid: f888427a82a63904fbd4b5a5646f8966, type: 2}
-  m_SelectedHoverred: {fileID: 2100000, guid: a8a090443205cf24c83b2881ed4fd4a7, type: 2}
+  m_Selected: {fileID: 2100000, guid: a8a090443205cf24c83b2881ed4fd4a7, type: 2}
   m_UnSelectedHoverred: {fileID: 2100000, guid: 7aee50cf10440a647a9e4eb50501f1df, type: 2}
   m_UnSelectedUnHoverred: {fileID: 2100000, guid: 3e6a829556c5be94b91b1e33a6db5208, type: 2}
+  m_NextSelectableUnHoverred: {fileID: 2100000, guid: f888427a82a63904fbd4b5a5646f8966, type: 2}
+  m_NextSelectableHoverred: {fileID: 2100000, guid: 238386b06eb24bd408698d5550b2d557, type: 2}
+  TrialIndex: 0
+  PWM: {fileID: 0}
 --- !u!114 &-8359532290810868945
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -306,7 +308,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7435123059719428834}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: df92e86789f130f41945e2949c929f94, type: 3}
   m_Name: 

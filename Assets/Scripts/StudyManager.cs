@@ -59,30 +59,23 @@ public class StudyManager : Singleton<StudyManager>
     [SerializeField]
     private GameObject m_target;
 
+    [SerializeField]
+    private Material m_NextSelectableMat;
 
-    private bool isTaskStarted;
-    public bool IsTaskStarted() => isTaskStarted;
-
-    private bool isTrialStart = false;
-    public bool IsTrialStart
-    {
-        get
-        {
-            return isTrialStart;
-        }
-        set
-        {
-            isTrialStart = value;
-        }
-    }
+    [SerializeField]
+    private InputManager m_InputManager;
 
     private bool isPastExperiemtnLoaded = false;
 
     // Experiment Control
-    private int m_widthIdx = 0;
-    private int m_widthNum = 0;
-    private int m_amplituteIdx = 0;
-    private int m_amplituteNum = 0;
+    //private int m_widthIdx = 0;
+    //private int m_widthNum = 0;
+    //private int m_amplituteIdx = 0;
+    //private int m_amplituteNum = 0;
+    private int m_idIdx = 0;
+    private int m_idNum = 0;
+    private int m_sizeIdx = 0;
+    private int m_sizeNum = 0;
     private int m_blockIdx = 0;
     private int m_blockNum = 0;
     private int m_trialIdx = 0;
@@ -92,21 +85,24 @@ public class StudyManager : Singleton<StudyManager>
     private Vector3 m_virtualSpaceCenter = Vector3.zero;
     // Tasks
     public Configs.MANIPULATION m_Manipulation = Configs.MANIPULATION.SCROLL;
-    private int m_ManipulationCounter;
-    private List<Configs.MANIPULATION> m_Manipulations = new List<Configs.MANIPULATION>();
+    public Configs.SELECTION m_Selection = Configs.SELECTION.COUPLED;
+    private int m_TaskCounter;
+    private List<Configs.EXPTASK1> m_Tasks = new List<Configs.EXPTASK1>();
+    private Configs.EXPTASK1 m_Task;
     public Configs.MANIPULATION currentManipulation => m_Manipulation;
+    public Configs.SELECTION currentSelection => m_Selection;
 
     // Targets
     [SerializeField]
     private GameObject m_Peephole_Device;
-    private GameObject m_Anchor;
-    private List<List<List<List<GameObject>>>> m_targets;
+    [SerializeField]
+    private GameObject m_Peephole_Window;
+    private List<List<List<GameObject>>> m_targets;
     private List<Vector3[]> m_TargetsLocation;
-    private int[] loadedOrder;
-    private List<float[]> m_widths;
-    private float[] loadedWidth;
-    private List<float[]> m_amplitudes;
-    private float[] loadedAmplitude;
+    private List<float[]> m_IDs;
+    private float[] loadedIDs;
+    private List<float[]> m_sizes;
+    private float[] loadedSizes;
     private bool isBlockFinished = false;
     private bool loadStatus = false;
     private bool loadStudyData = false;
@@ -128,22 +124,25 @@ public class StudyManager : Singleton<StudyManager>
     private void Awake()
     {
         m_blockNum = Configs.NUM_BLOCKS;
-        m_widthNum = Configs.WIDTHs.Length;
-        m_amplituteNum = Configs.AMPLITUDEs.Length;
+        //m_widthNum = Configs.WIDTHs.Length;
+        //m_amplituteNum = Configs.AMPLITUDEs.Length;
+        m_idNum = Configs.IDs.Count;
+        m_sizeNum = Configs.SIZEs.Length;
         m_trialNum = Configs.NUM_TRIALS;
-        m_ManipulationCounter = 0;
-        isTaskStarted = false;
-        m_pastExperimentData = new int[5];
+        m_TaskCounter = 0;
+        m_pastExperimentData = new int[6];
 
-        Configs.TaskBalance.TryGetValue(m_ParticipantID % 3, out m_Manipulations);
+        Configs.TaskBalance.TryGetValue(m_ParticipantID % 3, out m_Tasks);
         // _currentTask = Configs.TASK.THROWING;
-        m_targets = new List<List<List<List<GameObject>>>>();
+        m_targets = new List<List<List<GameObject>>>();
         m_errorTrials = new List<GameObject>();
         m_selectionErrBlock = new List<int>();
 
         m_TargetsLocation = new List<Vector3[]>();
-        m_widths = new List<float[]>();
-        m_amplitudes = new List<float[]>();
+        //m_widths = new List<float[]>();
+        //m_amplitudes = new List<float[]>();
+        m_IDs = new List<float[]>();
+        m_sizes = new List<float[]>();
     }
 
     private void OnApplicationQuit()
@@ -215,22 +214,30 @@ public class StudyManager : Singleton<StudyManager>
         }
     }
 
-    private void GenerateStartAnchorTarget()
+    private void InitializePeepholeWindow()
     {
-        m_Anchor = Instantiate(m_target);
-        //m_Anchor.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
-        m_Anchor.name = "Start Target";
+        //m_Anchor = Instantiate(m_target);
+        ////m_Anchor.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
+        //m_Anchor.name = "Start Target";
 
-        // test position now
-        m_Anchor.transform.position = m_Peephole_Device.transform.position + Vector3.down * 0.35f;
-        m_Anchor.transform.localScale = Vector3.one * Configs.WIDTHs[0];
-        if (m_Anchor.TryGetComponent<TargetSelectable>(out var ts))
+        //// test position now
+        //m_Anchor.transform.position = m_Peephole_Device.transform.position + Vector3.down * 0.35f;
+        //m_Anchor.transform.localScale = Vector3.one * Configs.WIDTHs[0];
+        //if (m_Anchor.TryGetComponent<TargetSelectable>(out var ts))
+        //{
+        //    ts.TargetType = Configs.TARGETTYPE.PK;
+        //    ts.TrialStage = Configs.TRIALSTAGE.INITIAL2UNKNOWN;
+        //}
+
+        //m_Anchor.SetActive(true);
+
+        if (isPastExperiemtnLoaded)
         {
-            ts.TargetType = Configs.TARGETTYPE.PK;
-            ts.TrialStage = Configs.TRIALSTAGE.INITIAL2UNKNOWN;
+
         }
 
-        m_Anchor.SetActive(true);
+        //m_Peephole_Window.transform.localScale *= 
+
     }
 
     private void RepositionPeepholeDevice()
@@ -240,6 +247,7 @@ public class StudyManager : Singleton<StudyManager>
 
     private void DestroAllTargets()
     {
+        m_Peephole_Window.GetComponent<PeepholeWindowManager>().RemoveObjects();
 
         GameObject[] targets = GameObject.FindGameObjectsWithTag("TARGETS");
 
@@ -258,15 +266,13 @@ public class StudyManager : Singleton<StudyManager>
     private Vector3[] GenerateTargetsLocations(float amplitude)
     {
 
-
-
         Vector3[] locs = new Vector3[Configs.NUM_TRIALS];
         float d = amplitude / (2 * Mathf.Sin(Mathf.Deg2Rad * (180f / Configs.NUM_TRIALS * ((Configs.NUM_TRIALS - 1) / 2))));
         for (int i = 0; i < Configs.NUM_TRIALS; i++)
         {
             float angle = (360.0f / (float)Configs.NUM_TRIALS) * i; // calculate the offset
             Vector3 offset = Quaternion.Euler(0, angle, 0) * Vector3.forward * d;
-            locs[i] = m_Anchor.transform.position + offset;
+            locs[i] = m_Peephole_Window.transform.position + offset;
         }
 
         return locs;
@@ -275,104 +281,85 @@ public class StudyManager : Singleton<StudyManager>
     // Generate all targets at the beginning, and reveal them based on the trail number
     private void SpawnTargets()
     {
-        if (m_Peephole_Device == null)
-        {
-            RepositionPeepholeDevice();
-        }
+        //if (m_Peephole_Device == null)
+        //{
+        //    RepositionPeepholeDevice();
+        //}
 
         //if (m_Anchor == null)
         //{
         //    GenerateStartAnchorTarget();
         //}
+
+        //InitializePeepholeWindow();
  
         for (int b = 0; b < m_blockNum; b++)
         {
-            List<List<List<GameObject>>> _ptb = new List<List<List<GameObject>>>();
-            float[] shuffleAmplitude = Configs.AMPLITUDEs.OrderBy(v => rng.Next()).ToArray();
 
-            if (b == m_blockIdx && isPastExperiemtnLoaded)
+            Dictionary<float, Tuple<float, float>> SortedIDs = Configs.IDs.OrderBy(kv => kv.Key)
+                                          .ToDictionary(kv => kv.Key, kv => kv.Value);
+
+            List<List<GameObject>> _ptb = new List<List<GameObject>>();
+
+            foreach (KeyValuePair<float, Tuple<float, float>> ID in SortedIDs)
             {
-                if (loadStudyData) shuffleAmplitude = loadedAmplitude;
-            }
+                float id = ID.Key;
+                float a = ID.Value.Item1;
+                float w = ID.Value.Item2;
 
-            m_amplitudes.Add(shuffleAmplitude);
+                List<GameObject> _ptid = new List<GameObject>();
 
-            for (int a = 0; a < Configs.AMPLITUDEs.Length; a++)
-            {
-                List<List<GameObject>> _pta = new List<List<GameObject>>();
+                Vector3[] locations = GenerateTargetsLocations(a);
 
-                Vector3[] locations = GenerateTargetsLocations(shuffleAmplitude[a]);
-                m_TargetsLocation.Add(locations);
-                int[] shuffleOrder = Configs.TRAIL_ORDERs.OrderBy(v => rng.Next()).ToArray();
-
-                float[] shuffleWidth = Configs.WIDTHs.OrderBy(v => rng.Next()).ToArray();
-
-                if (a == m_amplituteIdx && isPastExperiemtnLoaded)
+                for (int t = 0; t < m_trialNum; t++)
                 {
-                    if (loadStudyData) shuffleWidth = loadedWidth;
+                    GameObject target = Instantiate(m_target);
+                    target.GetComponent<PeepholeIntersect>().PeepholeWindow = m_Peephole_Window;
+                    if (target.TryGetComponent<TargetSelectable>(out var ts))
+                    {
+                        //ts.TargetType = Configs.TARGETTYPE.NONPK;
+                        ts.SelectableStatus = TargetSelectable.SELECTABLESTATUS.UNSELECTABLE;
+                        ts.SelectStatus = TargetSelectable.SELECTSTATUS.UNSELECTED;
+                        ts.TrialIndex = t;
+                        ts.PWM = m_Peephole_Window.GetComponent<PeepholeWindowManager>();
+                    }
+                    target.tag = "TARGETS";
+               
+
+                    target.transform.position = locations[t];
+                    target.transform.localScale = Vector3.one * w;
+                    //target.transform.SetParent(m_Anchor.transform);
+                    //target.transform.localScale = Vector3.one * shuffleWidth[w];
+                    //target.transform.localPosition = locations[shuffleOrder[t]];
+                    target.name = "Block_" + b.ToString() +
+                        "_Trial_" + t.ToString() +
+                        "_Amplitude_" + (a * 100).ToString().Replace(",", ".") +
+                        "_Width_" + w.ToString().Replace(",", ".");
+                    // target.SetActive(false);
+                    _ptid.Add(target);
                 }
 
-                m_widths.Add(shuffleWidth);
-
-
-                for (int w = 0; w < Configs.WIDTHs.Length; w++)
+                for (int i = 0; i < m_trialNum; i++)
                 {
-                    if (w == m_widthIdx && isPastExperiemtnLoaded)
+                    for (int j = 0; j < m_trialNum; j++)
                     {
-                        if (loadStudyData)
+                        if (Mathf.Abs(Vector3.Distance(_ptid[i].transform.position, _ptid[j].transform.position) - a) <= 0.00001f)
                         {
-                            shuffleOrder = loadedOrder;
-                        }
-                    }
-
-                    List<GameObject> _ptw = new List<GameObject>();
-
-                    for (int t = 0; t < m_trialNum; t++)
-                    {
-                        GameObject target = Instantiate(m_target);
-                        //target.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
-                        if (target.TryGetComponent<TargetSelectable>(out var ts))
-                        {
-                            ts.TargetType = Configs.TARGETTYPE.NONPK;
-                            ts.TrialStage = Configs.TRIALSTAGE.INITIAL2UNKNOWN;
-                        }
-                        target.tag = "TARGETS";
-
-                        target.transform.position = locations[shuffleOrder[t]];
-                        target.transform.localScale = Vector3.one * shuffleWidth[w];
-                        //target.transform.SetParent(m_Anchor.transform);
-                        //target.transform.localScale = Vector3.one * shuffleWidth[w];
-                        //target.transform.localPosition = locations[shuffleOrder[t]];
-                        target.name = "Block_" + b.ToString() +
-                            "_Trial_" + t.ToString() +
-                            "_Amplitude_" + shuffleAmplitude[a].ToString().Replace(",", ".") +
-                            "_Width_" + shuffleWidth[w].ToString().Replace(",", ".");
-                        // target.SetActive(false);
-                        _ptw.Add(target);
-                    }
-
-                    for (int i = 0; i < m_trialNum; i++)
-                    {
-                        for (int j = i+1; j < m_trialNum; j++)
-                        {
-                            if (Mathf.Abs(Vector3.Distance(_ptw[i].transform.position, _ptw[j].transform.position) - shuffleAmplitude[a]) < 0.00001f)
+                            if (_ptid[i].TryGetComponent<TargetSelectable>(out var tselect))
                             {
-                                if (_ptw[i].TryGetComponent<TargetSelectable>(out var tselect)) {
-                                    tselect.AddNeighbors(_ptw[j]);
-                                }
+                                tselect.AddNeighbors(_ptid[j]);
                             }
                         }
                     }
-
-                    foreach (GameObject target in _ptw)
-                    {
-                        target.SetActive(false);
-                    }
-
-                    _pta.Add(_ptw);
                 }
-                _ptb.Add(_pta);
+
+                foreach (GameObject target in _ptid)
+                {
+                    target.SetActive(false);
+                }
+                _ptb.Add(_ptid);
             }
+
             m_targets.Add(_ptb);
         }
 
@@ -421,10 +408,9 @@ public class StudyManager : Singleton<StudyManager>
 
     public void OnTrialUpdate(TargetSelectable ts)
     {
-        IsTrialStart = true;
         m_selectionErrBlock.Add(0);
 
-        if (m_ManipulationCounter == Configs.NUM_MANIPULATIONS)
+        if (m_TaskCounter == Configs.NUM_TASKs)
         {
 #if UNITY_EDITOR
             // Application.Quit() does not work in the editor so
@@ -445,7 +431,7 @@ public class StudyManager : Singleton<StudyManager>
             string[] input;
             if (!m_ishandlingErrorTrials)
             {
-                condition = m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].name.Split('_');
+                condition = m_targets[m_blockIdx][m_idIdx][m_trialIdx].name.Split('_');
                 //input = new string[] {
                 //    Time.time.ToString().Replace(",","."), m_Manipulation.ToString(), condition[1], condition[5], condition[7], condition[9], condition[3],
                 //    m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].transform.position.ToString("F6").Replace(',', ';'),
@@ -453,41 +439,48 @@ public class StudyManager : Singleton<StudyManager>
                 //    Vector3.zero.ToString("F6").Replace(',', ';'), Vector3.zero.ToString("F6").Replace(',', ';'), "Primary"
                 //};
 
-                if (ts.TargetType == Configs.TARGETTYPE.PK && !ts.Selected && m_currentTrial == null)
+                if (ts.SelectableStatus == TargetSelectable.SELECTABLESTATUS.SELECTABLE &&
+                    ts.SelectStatus == TargetSelectable.SELECTSTATUS.BEFORE_SELECTED)
                 {
-                    ts.Selected = true;
-                    ts.TrialStage = Configs.TRIALSTAGE.KNOWN2INITIAL;
-                    m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].SetActive(true);
-                    m_currentTrial = m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx];
-                } else if (ts.TargetType == Configs.TARGETTYPE.PK && ts.Selected && m_currentTrial != null && m_currentTrial.GetComponent<TargetSelectable>().Selected)
-                {
-                    // did not handle errors now, need to handle it later
-                    ts.Selected = false;
-                    ts.TrialStage = Configs.TRIALSTAGE.INITIAL2UNKNOWN;
-                    m_currentTrial = null;
+                    ts.SelectStatus = TargetSelectable.SELECTSTATUS.JUST_SELECTED;
                     OnTrialFinish();
                 }
-                else if (ts.TargetType == Configs.TARGETTYPE.NONPK && m_Anchor.GetComponent<TargetSelectable>().Selected && !ts.Selected)
-                {
-                    ts.Selected = true;
-                    m_Anchor.GetComponent<TargetSelectable>().TrialStage = Configs.TRIALSTAGE.KNOWN2INITIAL;
-                    //m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].SetActive(false);
-                    //m_currentTrial = m_Anchor;
-                }
+
+                //if (ts.TargetType == Configs.TARGETTYPE.PK && !ts.Selected && m_currentTrial == null)
+                //{
+                //    ts.Selected = true;
+                //    ts.TrialStage = Configs.TRIALSTAGE.KNOWN2INITIAL;
+                //    m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].SetActive(true);
+                //    m_currentTrial = m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx];
+                //} else if (ts.TargetType == Configs.TARGETTYPE.PK && ts.Selected && m_currentTrial != null && m_currentTrial.GetComponent<TargetSelectable>().Selected)
+                //{
+                //    // did not handle errors now, need to handle it later
+                //    ts.Selected = false;
+                //    ts.TrialStage = Configs.TRIALSTAGE.INITIAL2UNKNOWN;
+                //    m_currentTrial = null;
+                //    OnTrialFinish();
+                //}
+                //else if (ts.TargetType == Configs.TARGETTYPE.NONPK && m_Anchor.GetComponent<TargetSelectable>().Selected && !ts.Selected)
+                //{
+                //    ts.Selected = true;
+                //    m_Anchor.GetComponent<TargetSelectable>().TrialStage = Configs.TRIALSTAGE.KNOWN2INITIAL;
+                //    //m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].SetActive(false);
+                //    //m_currentTrial = m_Anchor;
+                //}
 
 
             }
             else
             {
-                condition = m_errorTrials[m_errorCounter].name.Split('_');
-                input = new string[] {
-                    Time.time.ToString().Replace(",","."), m_Manipulation.ToString(), condition[1], condition[5], condition[7], condition[9], condition[3],
-                    m_errorTrials[m_errorCounter].transform.position.ToString("F6").Replace(',', ';'),
-                    m_errorTrials[m_errorCounter].transform.rotation.eulerAngles.ToString("F6").Replace(',', ';'),
-                    Vector3.zero.ToString("F6").Replace(',', ';'), Vector3.zero.ToString("F6").Replace(',', ';'), "Primary"
-                };
-                m_errorTrials[m_errorCounter].SetActive(true);
-                m_currentTrial = m_errorTrials[m_errorCounter];
+                //condition = m_errorTrials[m_errorCounter].name.Split('_');
+                //input = new string[] {
+                //    Time.time.ToString().Replace(",","."), m_Manipulation.ToString(), condition[1], condition[5], condition[7], condition[9], condition[3],
+                //    m_errorTrials[m_errorCounter].transform.position.ToString("F6").Replace(',', ';'),
+                //    m_errorTrials[m_errorCounter].transform.rotation.eulerAngles.ToString("F6").Replace(',', ';'),
+                //    Vector3.zero.ToString("F6").Replace(',', ';'), Vector3.zero.ToString("F6").Replace(',', ';'), "Primary"
+                //};
+                //m_errorTrials[m_errorCounter].SetActive(true);
+                //m_currentTrial = m_errorTrials[m_errorCounter];
             }
 
             //Logger._instance.LogTrial(input);
@@ -595,7 +588,7 @@ public class StudyManager : Singleton<StudyManager>
 
         if (!m_ishandlingErrorTrials)
         {
-            m_TrialsText.text = (Configs.NUM_TOTAL_TRIALS - (m_amplituteIdx * Configs.WIDTHs.Length * Configs.NUM_TRIALS + m_widthIdx * Configs.NUM_TRIALS + m_trialIdx)).ToString();
+            m_TrialsText.text = (Configs.NUM_TOTAL_TRIALS - (m_idIdx * Configs.NUM_TRIALS + m_trialIdx)).ToString();
         }
         else
         {
@@ -641,12 +634,12 @@ public class StudyManager : Singleton<StudyManager>
             }
 
             // Load Amplitude Data
-            string[] amplitude = studyData[0].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
-            loadedAmplitude = new float[] { float.Parse(amplitude[0]), float.Parse(amplitude[1]), float.Parse(amplitude[2]) };
+            //string[] amplitude = studyData[0].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+            //loadedAmplitude = new float[] { float.Parse(amplitude[0]), float.Parse(amplitude[1]), float.Parse(amplitude[2]) };
 
             // Load Width Data
-            string[] width = studyData[1].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
-            loadedWidth = new float[] { float.Parse(width[0]), float.Parse(width[1]) };
+            //string[] width = studyData[1].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+            //loadedWidth = new float[] { float.Parse(width[0]), float.Parse(width[1]) };
 
             //// Load Direction Data
             //string[] primaryDir = studyData[2].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
@@ -688,6 +681,8 @@ public class StudyManager : Singleton<StudyManager>
             m_pastExperimentData[3] = int.Parse(splittedStatus[4]);
             // Trial Counter
             m_pastExperimentData[4] = int.Parse(splittedStatus[5]);
+            // Window Counter
+            m_pastExperimentData[5] = int.Parse(splittedStatus[6]);
 
             // Replace the last ending time with the current time
             splittedStatus[0] = Time.time.ToString().Replace(",", ".");
@@ -713,18 +708,20 @@ public class StudyManager : Singleton<StudyManager>
 
         Logger._instance.Setup(m_ParticipantID);
 
-        m_ManipulationCounter = 0;
-        Configs.TaskBalance.TryGetValue(m_ParticipantID % 1, out m_Manipulations);
-        m_Manipulation = m_Manipulations[m_ManipulationCounter];
+        m_TaskCounter = 0;
+        Configs.TaskBalance.TryGetValue(m_ParticipantID % 1, out m_Tasks);
+        m_Task = m_Tasks[m_TaskCounter];
+        m_Manipulation = m_Task.GetMANIPULATION();
+        m_Selection = m_Task.GetSELECTION();
 
-        Logger._instance.LogParticipantInformation(m_ParticipantID, m_Manipulations.ToArray());
+        Logger._instance.LogParticipantInformation(m_ParticipantID, m_Tasks.ToArray());
 
         //_pidText.text = "Pid: " + participant_id.ToString();
         //_taskText.text = "Task: " + _currentTask.ToString();
         //_blockText.text = "Block: " + (blockIdx + 1).ToString();
         //_trialText.text = "Trial: " + (Configs.NUM_TOTAL_Trials - (amplituteIdx * 12 + widthIdx * 6 + trialIdx)).ToString();
 
-        CheckPastExperimentData();
+        //CheckPastExperimentData();
     }
 
     public void onExperimentStart()
@@ -749,6 +746,9 @@ public class StudyManager : Singleton<StudyManager>
         //StartCoroutine(ShowInstruction());
 
         if (!m_Peephole_Device.activeSelf) m_Peephole_Device.SetActive(true);
+        if (!m_Peephole_Window.activeSelf) m_Peephole_Window.SetActive(true);
+
+        InitializePeepholeWindow();
 
         // test procedure
         onTaskstart();
@@ -855,22 +855,42 @@ public class StudyManager : Singleton<StudyManager>
     //    dummy_target.transform.localScale = _targets[blockIdx][amplituteIdx][widthIdx][trialIdx].transform.localScale;
     //    dummy_target.SetActive(true);
     //    _currentTrial = dummy_target;
-    //    isTaskStarted = true;
     //}
+
+    private void UpdateCurrentTrialStatus()
+    {
+        m_currentTrial.GetComponent<TargetSelectable>().SelectStatus = TargetSelectable.SELECTSTATUS.BEFORE_SELECTED;
+        m_currentTrial.GetComponent<TargetSelectable>().UpdateMaterial(m_NextSelectableMat);
+    }
+    private void StartTrials()
+    {
+        int startTrial = rng.Next(Configs.NUM_TRIALS);
+
+        foreach (GameObject go in m_targets[m_blockIdx][m_idIdx])
+        {
+            go.SetActive(true);
+            m_Peephole_Window.GetComponent<PeepholeWindowManager>().AddObject(go);
+        }
+
+        m_Peephole_Window.GetComponent<PeepholeWindowManager>().InitializeMeshes();
+
+        m_currentTrial = m_targets[m_blockIdx][m_idIdx][startTrial];
+        UpdateCurrentTrialStatus();
+        // Highlight the current Trial
+
+    }
 
     private void OnTrialFinish()
     {
-        isTrialStart = false;
 
-        if (!m_ishandlingErrorTrials)
-        {
-            m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].SetActive(false);
-               
-        }
-        else
-        {
-            m_errorTrials[m_errorCounter].SetActive(false);
-        }
+        //if (!m_ishandlingErrorTrials)
+        //{
+        //    m_targets[m_blockIdx][m_idIdx][m_trialIdx].SetActive(false);
+        //}
+        //else
+        //{
+        //    m_errorTrials[m_errorCounter].SetActive(false);
+        //}
 
 
         //Timer._instance.StopTimer();
@@ -881,34 +901,48 @@ public class StudyManager : Singleton<StudyManager>
             m_trialIdx += 1;
             if (m_trialIdx == m_trialNum)
             {
-                m_widthIdx += 1;
+                m_currentTrial = null;
+
+                foreach (GameObject go in m_targets[m_blockIdx][m_idIdx])
+                {
+                    go.SetActive(false);
+                }
+
+                m_Peephole_Window.GetComponent<PeepholeWindowManager>().RemoveObjects();
+
+                m_idIdx += 1;
+
                 m_trialIdx = 0;
 
-                if (m_widthIdx == m_widthNum)
+                if (m_idIdx == m_idNum)
                 {
-                    m_amplituteIdx += 1;
-                    m_widthIdx = 0;
+                    m_idIdx = 0;
 
-                    if (m_amplituteIdx == m_amplituteNum)
+                    if (m_errorTrials.Count != 0)
                     {
-                        m_amplituteIdx = 0;
-
-                        if (m_errorTrials.Count != 0)
+                        m_ishandlingErrorTrials = true;
+                    }
+                    else
+                    {
+                        m_blockIdx += 1;
+                        isBlockFinished = true;
+                        if (m_blockIdx == m_blockNum)
                         {
-                            m_ishandlingErrorTrials = true;
-                        }
-                        else
-                        {
-                            m_blockIdx += 1;
-                            isBlockFinished = true;
-                            if (m_blockIdx == m_blockNum)
-                            {
-                                onTaskFinish();
-                                return;
-                            }
+                            onTaskFinish();
+                            return;
                         }
                     }
+                } else
+                {
+                    StartTrials();
                 }
+            } 
+            else
+            {
+
+
+                m_currentTrial = m_currentTrial.GetComponent<TargetSelectable>().GetNextNeighbor();
+                UpdateCurrentTrialStatus();
             }
             //if (!m_ishandlingErrorTrials)
             //{
@@ -963,9 +997,9 @@ public class StudyManager : Singleton<StudyManager>
 
         if (isPastExperiemtnLoaded)
         {
-            m_ManipulationCounter = m_pastExperimentData[0];
+            m_TaskCounter = m_pastExperimentData[0];
 
-            if (m_ManipulationCounter == -1)
+            if (m_TaskCounter == -1)
             {
                 // save any game data here
 #if UNITY_EDITOR
@@ -980,11 +1014,17 @@ public class StudyManager : Singleton<StudyManager>
 
         if (isPastExperiemtnLoaded)
         {
-            m_Manipulation = m_Manipulations[m_ManipulationCounter];
+            m_Task = m_Tasks[m_TaskCounter];
+            m_Manipulation = m_Task.GetMANIPULATION();
+            m_Selection = m_Task.GetSELECTION();
+
+            m_InputManager.EnableManipulationConstraints();
+
             m_blockIdx = m_pastExperimentData[1];
-            m_amplituteIdx = m_pastExperimentData[2];
-            m_widthIdx = m_pastExperimentData[3];
+            //m_amplituteIdx = m_pastExperimentData[2];
+            //m_widthIdx = m_pastExperimentData[3];
             m_trialIdx = m_pastExperimentData[4];
+            m_sizeIdx = m_pastExperimentData[5];
             m_errorCounter = 0;
             m_errorTrials.Clear();
             m_selectionErrBlock.Clear();
@@ -995,10 +1035,17 @@ public class StudyManager : Singleton<StudyManager>
         }
         else
         {
+            m_Selection = m_Task.GetSELECTION();
+            m_Manipulation = m_Task.GetMANIPULATION();
+
+            m_InputManager.EnableManipulationConstraints();
+
             m_blockIdx = 0;
-            m_amplituteIdx = 0;
-            m_widthIdx = 0;
+            //m_amplituteIdx = 0;
+            //m_widthIdx = 0;
             m_trialIdx = 0;
+            m_idIdx = 0;
+            m_sizeIdx = 0;
             m_errorCounter = 0;
             m_errorTrials.Clear();
             m_selectionErrBlock.Clear();
@@ -1011,6 +1058,8 @@ public class StudyManager : Singleton<StudyManager>
         //logger._instance.logtask(input);
 
         //startcoroutine("showtaskdescription");
+        
+        StartTrials();
     }
 
     private void onTaskFinish()
@@ -1018,18 +1067,17 @@ public class StudyManager : Singleton<StudyManager>
         string[] input = new string[] { Time.time.ToString().Replace(",", "."), "end", m_Manipulation.ToString() };
         Logger._instance.LogTask(input);
 
-        isTaskStarted = false;
         DestroAllTargets();
         // Show the start button to start the task
         //HandleUIVisibility(false);
         // Destory all previous targets and Re-spawn targets for next tasks
 
-        m_ManipulationCounter += 1;
+        m_TaskCounter += 1;
 
-        if (m_ManipulationCounter == m_Manipulations.Count)
+        if (m_TaskCounter == m_Tasks.Count)
         {
             Logger._instance.LogEnd(new string[] { Time.time.ToString().Replace(",", ".") });
-            m_ManipulationCounter = -1;
+            m_TaskCounter = -1;
             // save any game data here
 #if UNITY_EDITOR
             // Application.Quit() does not work in the editor so
@@ -1042,12 +1090,18 @@ public class StudyManager : Singleton<StudyManager>
         else
         {
 
-            m_Manipulation = m_Manipulations[m_ManipulationCounter];
+            m_Task = m_Tasks[m_TaskCounter];
+            m_Manipulation = m_Task.GetMANIPULATION();
+            m_Selection = m_Task.GetSELECTION();
 
             m_blockIdx = 0;
-            m_amplituteIdx = 0;
-            m_widthIdx = 0;
+            //m_amplituteIdx = 0;
+            //m_widthIdx = 0;
+            m_idIdx = 0;
             m_trialIdx = 0;
+            m_sizeIdx = 0;
+
+            m_TaskUI.GetComponent<TaskHandler>().ShowNextTask();
         }
 
         //Configs.ANCHOR_POS = GameObject.Find("CenterEyeAnchor").transform.position
