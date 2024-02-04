@@ -9,6 +9,7 @@ TagManager:
   - CEILING
   - WALL
   - TARGETS
+  - CALITARGETS
   layers:
   - Default
   - TransparentFX

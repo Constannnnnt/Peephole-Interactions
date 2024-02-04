@@ -30,7 +30,7 @@ public class Logger : Singleton<Logger>
         return logger;
     }
 
-    public void LogParticipantInformation(int pid, Configs.EXPTASK1[] tasks)
+    public void LogParticipantInformation(int pid, Configs.EXPTASK2[] tasks)
     {
         LogSchema();
 
@@ -43,53 +43,22 @@ public class Logger : Singleton<Logger>
 
     public void LogSchema()
     {
-        logger.WriteLine("schema, {type: LOAD, description: loading past data, FI, Time: xxx, Task: xxx, Block: xxx");
-        logger.WriteLine("schema, {type: FI, description: finger information, FI, Time: xxx, FingerType: xxx (index or thumb), Handness: left or right, Position: xxx, Rotation: xxx, Velocity: xxx, AngularVelocity: xxx, VelocityAcceleration: xxx");
+        logger.WriteLine("schema, {type: LOAD, description: loading past data, LOAD, Time: xxx, Task: xxx, Block: xxx");
         logger.WriteLine("schema, {type: TI, description: task informaation, TI, Time: xxx, Type: start/end, Task: xxx}");
-        logger.WriteLine("schema, {type: HI, description: hand information (in Oculus API, this is wrist information), HI, Time: xxx, Handness, left or right, Position: xxx, Rotation: xxx, Velocity: xxx, AngularVelocity: xxx, VelocityAcceleration: xxx");
-        logger.WriteLine("schema, {type: CI, description: camera information, CI, Time: xxx, Position: xxx, Rotation: xxx");
-        logger.WriteLine("schema, {type: TRI, description: trial information, TRI, Time: xxx, Task: xxx, Block: xxx, Amplitude: xxx, Width: xxx, TrialNum: xxx, PrimaryPosition: xxx, PrimaryRotation: xxx, DualPosition: xxx, DualRotation: xxx");
-        logger.WriteLine("schema, {type: SI, description: selection information, SI, Time: xxx, Trial: xxx, Handness: xxx, Task: xxx, TargetType: (start/primary/dual), Position: xxx, Rotation: xxx, IndexFingerPosition: xxx, IndexFingerRotation: xxx, ThumbsFingerPosition: xxx, ThumbsFingerRotation: xxx, Selected: True/False, ErrorType: Enter/Exit/Miss/Pass, SelectionType: Down/Up}");
-    }
-
-    // log this information each time a trial starts 
-    public void LogLampCalibrationPose()
-    {
-
-    }
-
-    public void LogLampPose()
-    {
-
-    }
-
-    public void LogFingerTip(string[] input)
-    {
-        if (logger.BaseStream == null) return;
-        logger.WriteLine("FI,Time:" + input[0] + ",FingerType:" + input[1] + ",Handness:" + input[2] + ",Position:" + input[3] +
-                ",Rotation:" + input[4] + ",Velocity:" + input[5] + ",AngularVelocity:" + input[6] + ",Acceleration:" + input[7]);
-    }
-
-    public void LogHand(string[] input)
-    {
-        if (logger.BaseStream == null) return;
-        //logger.WriteLine("HI,Time:" + input[0] + ",Handness:" + input[1] + ",Position:" + input[2] +
-        //    ",Rotation:" + input[3] + ",Velocity:" + input[4] + ",AngularVelocity:" + input[5] + ",Acceleration:" + input[6]);
-        logger.WriteLine("HI,Time:" + input[0] + ",Handness:" + input[1] + ",Position:" + input[2] +
-            ",Rotation:" + input[3]);
-    }
-
-    public void LogCamera(string[] input)
-    {
-        if (logger.BaseStream == null) return;
-        logger.WriteLine("CI,Time:" + input[0] + ",Position:" + input[1] + ",Rotation:" + input[2]);
+        logger.WriteLine("schema, {type: TRI, description: trial information, TRI, Time: xxx, Task: xxx, Block: xxx, Amplitude: xxx, Width: xxx, TrialNum: xxx, Position: xxx");
+        logger.WriteLine("schema, {type: LP, description: lamp pose, LP, Time: xxx, Position: xxx, Rotation: xxx");
+        logger.WriteLine("schema, {type: LW, description: lamp window, LW, Time: xxx, Position: xxx, Rotation: xxx");
+        logger.WriteLine("schema, {type: FM, description: finger marker information, FM, Time: xxx, Position: xxx, Rotation: xxx");
+        logger.WriteLine("schema, {type: TC, description: touch circle information, TC, Time: xxx, Position: xxx, Rotation: xxx");
+        logger.WriteLine("schema, {type: SE, description: selection events, SE, Time: xxx");
+        logger.WriteLine("schema, {type: SI, description: selection information, SI, Time: xxx");
     }
 
     public void LogTask(string[] input)
     {
         if (logger.BaseStream == null) return;
         logger.Flush();
-        logger.WriteLine("TI,Time:" + input[0] + ",Type:" + input[1] + ",Manipulation:" + input[2]);
+        logger.WriteLine("TI,Time:" + input[0] + ",Type:" + input[1] + ",Task:" + input[2]);
         logger.Flush();
     }
 
@@ -97,27 +66,52 @@ public class Logger : Singleton<Logger>
     {
         if (logger.BaseStream == null) return;
         logger.WriteLine("TRI,Time:" + input[0] + ",Task:" + input[1] + ",Block:" + input[2] +
-            ",Amplitude:" + input[3] + ",Width:" + input[4] + ",Direction:" + input[5] + ",TrialNum:" + input[6] +
-            ",PrimaryPosition:" + input[7] + ",PrimaryRotation:" + input[8] +
-            ",DualPosition:" + input[9] + ",DualRotation:" + input[10] + ",TargetType:" + input[11]);
+           ",Amplitude:" + input[3] + ",Width:" + input[4] + ",TrialNum:" + input[5] + ",Position:" + input[6]);
     }
 
-    // LogSelection should be called when correctly selected; or falsely selected
-    //public void LogSelection (string[] input) {
-    //    if (logger.BaseStream == null) return;
-    //    logger.WriteLine("SI,Time:" + input[0] + ",Trial:" + input[1] + ",Handness:" + input[2] + ",Task:" + input[3] + ",TargetType:" + input[4] +
-    //       ",Position:" + input[5] + ",Rotation:" + input[6] + 
-    //       ",IndexFingerPosition:" + input[7] + ",IndexFingerRotation:" + input[8] +
-    //       ",ThumbsFingerPosition:" + input[9] + ",ThumbsFingerRotation:" + input[10] +
-    //       ",Selected:" + input[11] + ",ErrorType:" + input[12] + ",SelectionType:" + input[13] + ",SubTask:" + input[14]);
-    //    logger.Flush();
-    //}
+    // log this information each time a trial starts 
+
+    public void LogLampPose(string[] input)
+    {
+        if (logger.BaseStream == null) return;
+        logger.WriteLine("LP,Time:" + input[0] + ",Position:" + input[1] + ",Rotation:" + input[2]);
+    }
+
+    public void LogLampWindow(string[] input)
+    {
+        if (logger.BaseStream == null) return;
+        logger.WriteLine("LW,Time:" + input[0] + ",Position:" + input[1] + ",Rotation:" + input[2]);
+    }
+
+    public void LogFingerSphere(string[] input)
+    {
+        if (logger.BaseStream == null) return;
+        logger.WriteLine("FS,Time:" + input[0] + ",Handness:" + input[1] + ",Position:" + input[2]);
+    }
+
+    public void LogTouchCircle(string[] input)
+    {
+        if (logger.BaseStream == null) return;
+        logger.WriteLine("TC,Time:" + input[0] + ",Position:" + input[1] + ",Rotation:" + input[2]);
+    }
+
+    public void LogObjectInfo(string[] input)
+    {
+        if (logger.BaseStream == null) return;
+        logger.WriteLine(input[0] + ",Time:" + input[1] + ",Position:" + input[2] + ",Rotation:" + input[3]);
+    }
+
     public void LogSelection(string[] input)
     {
         if (logger.BaseStream == null) return;
-        logger.WriteLine("SI,Time:" + input[0] + ",Trial:" + input[1] + ",Handness:" + input[2] + ",Task:" + input[3] + ",TargetType:" + input[4] +
-            ",Position:" + input[5] + ",Rotation:" + input[6] +
-            ",Selected:" + input[7] + ",ErrorType:" + input[8] + ",SelectionType:" + input[9] + ",SubTask:" + input[10]);
+        logger.WriteLine("SI,Time:" + input[0]);
+        logger.Flush();
+    }
+
+    public void LogSelectionEvent(string[] input)
+    {
+        if (logger.BaseStream == null) return;
+        logger.WriteLine("SE,Time:" + input[0]);
         logger.Flush();
     }
 

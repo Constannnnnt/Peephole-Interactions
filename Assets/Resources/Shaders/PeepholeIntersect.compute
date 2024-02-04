@@ -18,7 +18,7 @@ void CSMain(uint3 id : SV_DispatchThreadID)
 
         // Your intersection check logic here
         // For simplicity, assuming a simple distance threshold check
-        if (length(objectVertexPos - colliderVertexPos) < 0.0015)
+        if (length(objectVertexPos - colliderVertexPos) < 0.0025)
         {
             isIntersected = true;
             break;

@@ -43,17 +43,7 @@ public class OpticTrackVRCamera : MonoBehaviour
     // Update is called once per frame
     void Update()
     {
-        if (tracked_once)
-        {
-            if (!m_init)
-                UpdatePose();
-        } else
-        {
-            UpdatePose();
-        }
-
-
-        // 
+        UpdatePose();
     }
 
     private void UpdatePose()
@@ -63,7 +53,7 @@ public class OpticTrackVRCamera : MonoBehaviour
         {
 
             this.transform.position = rbState.Pose.Position;
-
+            this.transform.rotation = rbState.Pose.Orientation;
         }
         m_init = true;
     }

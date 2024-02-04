@@ -8,7 +8,7 @@ public class TaskHandler : MonoBehaviour
 {
 
     [SerializeField]
-    private GameObject m_Insturction;
+    private GameObject m_Calibration;
     [SerializeField]
     private Image m_TaskImage;
     [SerializeField]
@@ -26,43 +26,37 @@ public class TaskHandler : MonoBehaviour
     [SerializeField]
     private Button m_NextTaskButton;
 
+    [SerializeField]
+    private TouchTracker m_TouchTracker;
+
     private void OnEnable()
     {
-        if (m_Insturction.activeSelf) m_Insturction.SetActive(false);
+        if (m_Calibration.activeSelf) m_Calibration.SetActive(false);
+        m_InputManager.ChangeControllerStatus(StudyManager._instance.ParticipantHandedness, false);
+        if (m_TouchTracker.gameObject.activeSelf)
+        {
+            m_TouchTracker.HandleVisual(false);
+        }
     }
 
     // Start is called before the first frame update
     void Start()
     {
-        if (m_ImageButton.gameObject.activeSelf) m_ImageButton.gameObject.SetActive(false);
+        //if (m_ImageButton.gameObject.activeSelf) m_ImageButton.gameObject.SetActive(false);
         if (m_NextTaskButton.gameObject.activeSelf) m_NextTaskButton.gameObject.SetActive(false);
 
-        m_Manipulation.text = StudyManager._instance.m_Manipulation.ToString();
+        m_Manipulation.text = StudyManager._instance.currentSelection.ToString();
         m_Blocks.text = Configs.NUM_BLOCKS.ToString();
         m_Trials.text = Configs.NUM_TOTAL_TRIALS.ToString();
 
-        if (StudyManager._instance.m_Manipulation == Configs.MANIPULATION.SCROLL)
-        {
-
-        }
-        else if (StudyManager._instance.m_Manipulation == Configs.MANIPULATION.TILT)
-        {
-
-        }
-
         m_TaskButton.onClick.AddListener(StartExperiment);
         m_NextTaskButton.onClick.AddListener(Move2NextTask);
-    }
 
-    // Update is called once per frame
-    void Update()
-    {
-        
+        StudyManager._instance.onLoadTargets();
     }
 
     private void StartExperiment()
     {
-        if (!m_ImageButton.gameObject.activeSelf) m_ImageButton.gameObject.SetActive(true);
         if (m_TaskButton.gameObject.activeSelf) m_TaskButton.gameObject.SetActive(false);
         if (m_NextTaskButton.gameObject.activeSelf) m_NextTaskButton.gameObject.SetActive(false);
         m_InputManager.SetOriginalRayInteractors(false);
@@ -72,14 +66,14 @@ public class TaskHandler : MonoBehaviour
     public void ShowNextTask()
     {
         m_InputManager.SetOriginalRayInteractors(true);
-        if (m_ImageButton.gameObject.activeSelf) m_ImageButton.gameObject.SetActive(false);
+        //if (m_ImageButton.gameObject.activeSelf) m_ImageButton.gameObject.SetActive(false);
         if (m_TaskButton.gameObject.activeSelf) m_TaskButton.gameObject.SetActive(false);
         if (!m_NextTaskButton.gameObject.activeSelf) m_NextTaskButton.gameObject.SetActive(true);
     }
 
     private void Move2NextTask()
     {
-        if (!m_ImageButton.gameObject.activeSelf) m_ImageButton.gameObject.SetActive(true);
+        //if (!m_ImageButton.gameObject.activeSelf) m_ImageButton.gameObject.SetActive(true);
         if (m_TaskButton.gameObject.activeSelf) m_TaskButton.gameObject.SetActive(false);
         if (m_NextTaskButton.gameObject.activeSelf) m_NextTaskButton.gameObject.SetActive(false);
         m_InputManager.SetOriginalRayInteractors(false);

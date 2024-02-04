@@ -10,6 +10,7 @@
 using UnityEngine;
 using System;
 using System.Collections.Generic;
+using Unity.VisualScripting.FullSerializer;
 
 class LowPassFilter
 {
@@ -20,7 +21,7 @@ class LowPassFilter
     {
         if (_alpha <= 0.0f || _alpha > 1.0f)
         {
-            Debug.LogError("alpha should be in (0.0., 1.0]");
+            Debug.LogError("alpha (" + _alpha + ") should be in (0.0., 1.0]" );
             return;
         }
         a = _alpha;
@@ -153,12 +154,21 @@ public class OneEuroFilter
     {
         prevValue = currValue;
 
+        if (timestamp - lasttime < 1e-5)
+        {
+            return value;
+        }
+
         // update the sampling frequency based on timestamps
         if (lasttime != -1.0f && timestamp != -1.0f)
+        {
             freq = 1.0f / (timestamp - lasttime);
+        }
+
         lasttime = timestamp;
-        // estimate the current variation per second 
-        float dvalue = x.hasLastRawValue() ? (value - x.lastRawValue()) * freq : 0.0f; // FIXME: 0.0 or value? 
+        // estimate the current variation per second
+
+        float dvalue = x.hasLastRawValue() ? (value - x.lastRawValue()) * freq : value; // FIXME: 0.0 or value? 
         float edvalue = dx.filterWithAlpha(dvalue, alpha(dcutoff));
         // use it to update the cutoff frequency
         float cutoff = mincutoff + beta * Mathf.Abs(edvalue);

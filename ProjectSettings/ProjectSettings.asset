@@ -161,7 +161,7 @@ PlayerSettings:
   androidMaxAspectRatio: 2.1
   applicationIdentifier:
     Android: com.Loki.PeepholeInteractions
-    Standalone: com.DefaultCompany.Peephole-Interactions
+    Standalone: com.Loki.Peephole-Interactions
   buildNumber:
     Standalone: 0
     VisionOS: 0
@@ -471,6 +471,8 @@ PlayerSettings:
     m_EncodingQuality: 1
   - m_BuildTarget: tvOS
     m_EncodingQuality: 1
+  - m_BuildTarget: Standalone
+    m_EncodingQuality: 2
   m_BuildTargetGroupLightmapSettings: []
   m_BuildTargetGroupLoadStoreDebugModeSettings: []
   m_BuildTargetNormalMapEncoding:

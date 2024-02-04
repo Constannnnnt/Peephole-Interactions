@@ -78,4 +78,5 @@ Oculus
 # ignore irrelavant files
 Flashlight
 
-FingerTouch/venv/
+python/venv
+python/data/

@@ -11,7 +11,8 @@ using Oculus.Interaction;
 using UnityEngine.Events;
 using Oculus.Platform.Models;
 using Oculus.Interaction.Input;
-
+using MathNet.Numerics.LinearAlgebra;
+using Newtonsoft.Json;
 
 public class StudyManager : Singleton<StudyManager>
 {
@@ -25,6 +26,20 @@ public class StudyManager : Singleton<StudyManager>
     private Configs.STUDYTYPE m_StudyType = Configs.STUDYTYPE.CONSTRAINED;
     public Configs.STUDYTYPE StudyType { get { return m_StudyType; } set { m_StudyType = value; } }
 
+    double[,] matrixValues = {
+            { 1.06426, 0.157772, -0.0507843, -0.198143 },
+            { -0.034808, 0.94814, 0.0172857, -0.365831 },
+            { 0.0970718, 0.0699611, 0.830223, 0.970496 },
+            { 0, 0, 0, 1 }
+        };
+
+    private Matrix<double> m_transformationMatrix;
+
+    public Matrix<double> TransformationMatrix { get { return m_transformationMatrix; } }
+
+    public float m_TouchThicknessMean;
+    public float m_TouchThicknessStd; 
+
     [SerializeField]
     private TextMeshPro _timer;
 
@@ -36,6 +51,9 @@ public class StudyManager : Singleton<StudyManager>
 
     [SerializeField]
     private GameObject m_TaskUI;
+
+    [SerializeField]
+    private GameObject m_CalibrationUI;
 
     [SerializeField]
     private TextMeshProUGUI m_ManipulationText;
@@ -65,6 +83,9 @@ public class StudyManager : Singleton<StudyManager>
     [SerializeField]
     private InputManager m_InputManager;
 
+    [SerializeField]
+    private GameObject m_OVRCam;
+
     private bool isPastExperiemtnLoaded = false;
 
     // Experiment Control
@@ -74,21 +95,17 @@ public class StudyManager : Singleton<StudyManager>
     //private int m_amplituteNum = 0;
     private int m_idIdx = 0;
     private int m_idNum = 0;
-    private int m_sizeIdx = 0;
-    private int m_sizeNum = 0;
     private int m_blockIdx = 0;
     private int m_blockNum = 0;
     private int m_trialIdx = 0;
     private int m_trialNum = 0;
 
-
-    private Vector3 m_virtualSpaceCenter = Vector3.zero;
     // Tasks
     public Configs.MANIPULATION m_Manipulation = Configs.MANIPULATION.SCROLL;
     public Configs.SELECTION m_Selection = Configs.SELECTION.COUPLED;
     private int m_TaskCounter;
-    private List<Configs.EXPTASK1> m_Tasks = new List<Configs.EXPTASK1>();
-    private Configs.EXPTASK1 m_Task;
+    private List<Configs.EXPTASK2> m_Tasks = new List<Configs.EXPTASK2>();
+    private Configs.EXPTASK2 m_Task;
     public Configs.MANIPULATION currentManipulation => m_Manipulation;
     public Configs.SELECTION currentSelection => m_Selection;
 
@@ -97,15 +114,15 @@ public class StudyManager : Singleton<StudyManager>
     private GameObject m_Peephole_Device;
     [SerializeField]
     private GameObject m_Peephole_Window;
-    private List<List<List<GameObject>>> m_targets;
-    private List<Vector3[]> m_TargetsLocation;
-    private List<float[]> m_IDs;
-    private float[] loadedIDs;
-    private List<float[]> m_sizes;
-    private float[] loadedSizes;
+
+    private Vector3 m_anchorcenter;
+
+    private List<GameObject> m_targets;
     private bool isBlockFinished = false;
     private bool loadStatus = false;
     private bool loadStudyData = false;
+    private bool isExperimentStarted = false;
+    public bool ExperimentStarted { get { return isExperimentStarted; } set { isExperimentStarted = value; } }
 
     private List<GameObject> m_errorTrials;
     private int m_errorCounter = 0;
@@ -121,28 +138,61 @@ public class StudyManager : Singleton<StudyManager>
     public List<int> m_selectionErrBlock;
     //public int[] _taskErrBlock = new int[Configs.NUM_TOTAL_Trials];
 
+    [SerializeField]
+    private TouchTracker m_touchTracker;
+
+    TargetData data;
+    private Transform[] targets;
+    private int NumOfTargets = 10;
+
+    [Serializable]
+    public class TargetData
+    {
+        public List<BlockInfos> Block { get; set; }
+    }
+
+    [Serializable]
+    public class BlockInfos
+    {
+        public int Index { get; set; }
+        public float ID { get; set; }
+        public BlockInfoDetails BlockInfo { get; set; } = new BlockInfoDetails(); // Change this property name to match JSON
+    }
+
+    [Serializable]
+    public class BlockInfoDetails
+    {
+        public int Width { get; set; }
+        public float Amplitude { get; set; }
+        public List<List<float>> Positions { get; set; } = new List<List<float>>();
+
+        // Constructor to initialize Positions
+        public BlockInfoDetails()
+        {
+            Positions = new List<List<float>>();
+        }
+    }
+
     private void Awake()
     {
         m_blockNum = Configs.NUM_BLOCKS;
         //m_widthNum = Configs.WIDTHs.Length;
         //m_amplituteNum = Configs.AMPLITUDEs.Length;
-        m_idNum = Configs.IDs.Count;
-        m_sizeNum = Configs.SIZEs.Length;
+        m_idNum = Configs.SORTED_IDs.Count;
         m_trialNum = Configs.NUM_TRIALS;
         m_TaskCounter = 0;
         m_pastExperimentData = new int[6];
 
-        Configs.TaskBalance.TryGetValue(m_ParticipantID % 3, out m_Tasks);
+        Configs.TaskBalance.TryGetValue(m_ParticipantID % 2, out m_Tasks);
         // _currentTask = Configs.TASK.THROWING;
-        m_targets = new List<List<List<GameObject>>>();
+        m_targets = new List<GameObject>();
         m_errorTrials = new List<GameObject>();
         m_selectionErrBlock = new List<int>();
 
-        m_TargetsLocation = new List<Vector3[]>();
         //m_widths = new List<float[]>();
         //m_amplitudes = new List<float[]>();
-        m_IDs = new List<float[]>();
-        m_sizes = new List<float[]>();
+
+        m_transformationMatrix = Matrix<double>.Build.DenseOfArray(matrixValues);
     }
 
     private void OnApplicationQuit()
@@ -180,9 +230,12 @@ public class StudyManager : Singleton<StudyManager>
 
         StartCoroutine(waitforCameraReady());
 
-        if (!m_DemographicsUI.activeSelf) m_InstructionUI.SetActive(true);
+        //Configs.PrintArray<float>(Configs.IDs.ToArray(), "IDs:");
+
+        if (!m_DemographicsUI.activeSelf) m_DemographicsUI.SetActive(true);
         if (m_TaskUI.activeSelf) m_TaskUI.SetActive(false);
         if (m_InstructionUI.activeSelf) m_InstructionUI.SetActive(false);
+        if (m_CalibrationUI.activeSelf) m_CalibrationUI.SetActive(false);
 
         //if (_breakUI.gameObject.activeSelf) _breakUI.gameObject.SetActive(false);
         //if (_instructionUI.gameObject.activeSelf) _instructionUI.gameObject.SetActive(false);
@@ -200,25 +253,26 @@ public class StudyManager : Singleton<StudyManager>
     // Update is called once per frame
     void Update() { 
 
-        if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.Z))
-        {
-            m_Manipulation = Configs.MANIPULATION.SCROLL;
-        }
-        else if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.X))
-        {
-            m_Manipulation = Configs.MANIPULATION.SCALE;
-        }
-        else if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.C))
-        {
-            m_Manipulation = Configs.MANIPULATION.TILT;
-        }
+        //if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.Z))
+        //{
+        //    m_Manipulation = Configs.MANIPULATION.SCROLL;
+        //}
+        //else if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.X))
+        //{
+        //    m_Manipulation = Configs.MANIPULATION.SCALE;
+        //}
+        //else if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.C))
+        //{
+        //    m_Manipulation = Configs.MANIPULATION.TILT;
+        //}
     }
 
-    private void InitializePeepholeWindow()
+    private void InitializePeepholeDevice()
     {
         //m_Anchor = Instantiate(m_target);
         ////m_Anchor.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
         //m_Anchor.name = "Start Target";
+
 
         //// test position now
         //m_Anchor.transform.position = m_Peephole_Device.transform.position + Vector3.down * 0.35f;
@@ -231,18 +285,24 @@ public class StudyManager : Singleton<StudyManager>
 
         //m_Anchor.SetActive(true);
 
-        if (isPastExperiemtnLoaded)
-        {
-
-        }
+        m_Peephole_Device.transform.position = m_OVRCam.transform.position +
+            Vector3.forward * 0.4f;
 
         //m_Peephole_Window.transform.localScale *= 
 
     }
 
-    private void RepositionPeepholeDevice()
+    public void UpdateTransformationMatrix(Matrix<double> m)
     {
+        if (m != null)
+        {
+            m_transformationMatrix = m.Clone();
+        }
+    }
 
+    public void UpdateAnchorCenter (Vector3 position)
+    {
+        m_anchorcenter = position;
     }
 
     private void DestroAllTargets()
@@ -263,7 +323,7 @@ public class StudyManager : Singleton<StudyManager>
         //m_Anchor = null;
     }
 
-    private Vector3[] GenerateTargetsLocations(float amplitude)
+    private Vector3[] GenerateTargetsLocations2DFitts(float amplitude)
     {
 
         Vector3[] locs = new Vector3[Configs.NUM_TRIALS];
@@ -278,92 +338,166 @@ public class StudyManager : Singleton<StudyManager>
         return locs;
     }
 
-    // Generate all targets at the beginning, and reveal them based on the trail number
-    private void SpawnTargets()
+    public void onLoadTargets()
     {
-        //if (m_Peephole_Device == null)
-        //{
-        //    RepositionPeepholeDevice();
-        //}
+        // Load the scene data
+        targets = new Transform[NumOfTargets];
 
-        //if (m_Anchor == null)
-        //{
-        //    GenerateStartAnchorTarget();
-        //}
-
-        //InitializePeepholeWindow();
- 
-        for (int b = 0; b < m_blockNum; b++)
+        var filePath = "Assets/Prefabs/targetsData.json";
+#if !UNITY_EDITOR
+        filePath = System.IO.Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar + filePath;
+        if (!File.Exists(filePath)) {
+           filePath = System.IO.Directory.GetCurrentDirectory() + Path.DirectorySeparatorChar + filePath;
+        }
+#endif
+        if (File.Exists(filePath))
         {
 
-            Dictionary<float, Tuple<float, float>> SortedIDs = Configs.IDs.OrderBy(kv => kv.Key)
-                                          .ToDictionary(kv => kv.Key, kv => kv.Value);
-
-            List<List<GameObject>> _ptb = new List<List<GameObject>>();
-
-            foreach (KeyValuePair<float, Tuple<float, float>> ID in SortedIDs)
+            try
             {
-                float id = ID.Key;
-                float a = ID.Value.Item1;
-                float w = ID.Value.Item2;
+                // Read the JSON file content
+                string jsonContent = System.IO.File.ReadAllText(filePath);
 
-                List<GameObject> _ptid = new List<GameObject>();
+                // Deserialize JSON into a Dictionary
+                data = JsonConvert.DeserializeObject<TargetData>(jsonContent);
+                m_blockIdx = 0;
+                m_idIdx = 0;
+                m_trialIdx = 0;
+                //LoadTargetsBasedOnBlockID(m_blockIdx, Configs.IDs[m_idIdx]);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"Error: {ex.Message}");
+            }
+        }
+    }
 
-                Vector3[] locations = GenerateTargetsLocations(a);
+    private void SpawnTargets(List<float> positions, int idx, float w, float a, float b)
+    {
+        GameObject target = Instantiate(m_target);
+        //target.GetComponent<PeepholeIntersect>().PeepholeWindow = m_Peephole_Window;
+        if (target.TryGetComponent<TargetSelectable>(out var ts))
+        {
+            //ts.TargetType = Configs.TARGETTYPE.NONPK;
+            ts.SelectableStatus = TargetSelectable.SELECTABLESTATUS.UNSELECTABLE;
+            ts.SelectStatus = TargetSelectable.SELECTSTATUS.UNSELECTED;
+            ts.TrialIndex = idx;
+            ts.PWM = m_Peephole_Window.GetComponent<PeepholeWindowManager>();
+        }
+        target.tag = "TARGETS";
 
-                for (int t = 0; t < m_trialNum; t++)
+
+        target.transform.position = m_anchorcenter + new Vector3(positions[0], 0, positions[1]);
+        target.transform.localScale = Vector3.one * w;
+        //target.transform.SetParent(m_Anchor.transform);
+        //target.transform.localScale = Vector3.one * shuffleWidth[w];
+        //target.transform.localPosition = locations[shuffleOrder[t]];
+        target.name = "Block_" + b.ToString() +
+            "_Amplitude_" + (a * 100).ToString().Replace(",", ".") +
+            "_Width_" + w.ToString().Replace(",", ".") +
+            "_Trial_" + idx.ToString();
+
+        m_targets.Add(target);
+        //target.SetActive(false);
+    }
+
+    void LoadTargetsBasedOnBlockID(int block, float id)
+    {
+        foreach (var b in data.Block)
+        {
+            if (b.Index == block && Math.Abs(id - b.ID) < 0.000001)
+            {
+                for (int i = 0; i < b.BlockInfo.Positions.Count; i++)
                 {
-                    GameObject target = Instantiate(m_target);
-                    target.GetComponent<PeepholeIntersect>().PeepholeWindow = m_Peephole_Window;
-                    if (target.TryGetComponent<TargetSelectable>(out var ts))
-                    {
-                        //ts.TargetType = Configs.TARGETTYPE.NONPK;
-                        ts.SelectableStatus = TargetSelectable.SELECTABLESTATUS.UNSELECTABLE;
-                        ts.SelectStatus = TargetSelectable.SELECTSTATUS.UNSELECTED;
-                        ts.TrialIndex = t;
-                        ts.PWM = m_Peephole_Window.GetComponent<PeepholeWindowManager>();
-                    }
-                    target.tag = "TARGETS";
+
+                    List<float> position = b.BlockInfo.Positions[i];
+
+                    SpawnTargets(b.BlockInfo.Positions[i], i, b.BlockInfo.Width, b.BlockInfo.Amplitude, block);
+                }
+
+                //m_targets[0].SetActive(true);
+                //targets[0].gameObject.SetActive(true);
+                //currentIndex = 0;
+                //currentTarget = targets[currentIndex].gameObject;
+                //HighlightTarget(currentTarget);
+            }
+            // Access other properties as needed 
+        }
+    }
+
+    // Generate all targets at the beginning, and reveal them based on the trail number
+    //private void PreSpawnTargets()
+    //{
+
+    //    for (int b = 0; b < m_blockNum; b++)
+    //    {
+    //        SortedDictionary<float, Tuple<float, float>> SortedIDs = Configs.SORTED_IDs;
+
+    //        List<List<GameObject>> _ptb = new List<List<GameObject>>();
+
+    //        foreach (KeyValuePair<float, Tuple<float, float>> ID in SortedIDs)
+    //        {
+    //            float id = ID.Key;
+    //            float a = ID.Value.Item1;
+    //            float w = ID.Value.Item2;
+
+    //            List<GameObject> _ptid = new List<GameObject>();
+
+    //            Vector3[] locations = GenerateTargetsLocations2DFitts(a);
+
+    //            for (int t = 0; t < m_trialNum; t++)
+    //            {
+    //                GameObject target = Instantiate(m_target);
+    //                target.GetComponent<PeepholeIntersect>().PeepholeWindow = m_Peephole_Window;
+    //                if (target.TryGetComponent<TargetSelectable>(out var ts))
+    //                {
+    //                    //ts.TargetType = Configs.TARGETTYPE.NONPK;
+    //                    ts.SelectableStatus = TargetSelectable.SELECTABLESTATUS.UNSELECTABLE;
+    //                    ts.SelectStatus = TargetSelectable.SELECTSTATUS.UNSELECTED;
+    //                    ts.TrialIndex = t;
+    //                    ts.PWM = m_Peephole_Window.GetComponent<PeepholeWindowManager>();
+    //                }
+    //                target.tag = "TARGETS";
                
 
-                    target.transform.position = locations[t];
-                    target.transform.localScale = Vector3.one * w;
-                    //target.transform.SetParent(m_Anchor.transform);
-                    //target.transform.localScale = Vector3.one * shuffleWidth[w];
-                    //target.transform.localPosition = locations[shuffleOrder[t]];
-                    target.name = "Block_" + b.ToString() +
-                        "_Trial_" + t.ToString() +
-                        "_Amplitude_" + (a * 100).ToString().Replace(",", ".") +
-                        "_Width_" + w.ToString().Replace(",", ".");
-                    // target.SetActive(false);
-                    _ptid.Add(target);
-                }
+    //                target.transform.position = locations[t];
+    //                target.transform.localScale = Vector3.one * w;
+    //                //target.transform.SetParent(m_Anchor.transform);
+    //                //target.transform.localScale = Vector3.one * shuffleWidth[w];
+    //                //target.transform.localPosition = locations[shuffleOrder[t]];
+    //                target.name = "Block_" + b.ToString() +
+    //                    "_Trial_" + t.ToString() +
+    //                    "_Amplitude_" + (a * 100).ToString().Replace(",", ".") +
+    //                    "_Width_" + w.ToString().Replace(",", ".");
+    //                // target.SetActive(false);
+    //                _ptid.Add(target);
+    //            }
 
-                for (int i = 0; i < m_trialNum; i++)
-                {
-                    for (int j = 0; j < m_trialNum; j++)
-                    {
-                        if (Mathf.Abs(Vector3.Distance(_ptid[i].transform.position, _ptid[j].transform.position) - a) <= 0.00001f)
-                        {
-                            if (_ptid[i].TryGetComponent<TargetSelectable>(out var tselect))
-                            {
-                                tselect.AddNeighbors(_ptid[j]);
-                            }
-                        }
-                    }
-                }
+    //            for (int i = 0; i < m_trialNum; i++)
+    //            {
+    //                for (int j = 0; j < m_trialNum; j++)
+    //                {
+    //                    if (Mathf.Abs(Vector3.Distance(_ptid[i].transform.position, _ptid[j].transform.position) - a) <= 0.00001f)
+    //                    {
+    //                        if (_ptid[i].TryGetComponent<TargetSelectable>(out var tselect))
+    //                        {
+    //                            tselect.AddNeighbors(_ptid[j]);
+    //                        }
+    //                    }
+    //                }
+    //            }
 
-                foreach (GameObject target in _ptid)
-                {
-                    target.SetActive(false);
-                }
-                _ptb.Add(_ptid);
-            }
+    //            foreach (GameObject target in _ptid)
+    //            {
+    //                target.SetActive(false);
+    //            }
+    //            _ptb.Add(_ptid);
+    //        }
 
-            m_targets.Add(_ptb);
-        }
+    //        //m_targets.Add(_ptb);
+    //    }
 
-    }
+    //}
 
     //public void LogMissPassError(string type)
     //{
@@ -431,7 +565,7 @@ public class StudyManager : Singleton<StudyManager>
             string[] input;
             if (!m_ishandlingErrorTrials)
             {
-                condition = m_targets[m_blockIdx][m_idIdx][m_trialIdx].name.Split('_');
+                condition = m_targets[m_trialIdx].name.Split('_');
                 //input = new string[] {
                 //    Time.time.ToString().Replace(",","."), m_Manipulation.ToString(), condition[1], condition[5], condition[7], condition[9], condition[3],
                 //    m_targets[m_blockIdx][m_amplituteIdx][m_widthIdx][m_trialIdx].transform.position.ToString("F6").Replace(',', ';'),
@@ -709,9 +843,9 @@ public class StudyManager : Singleton<StudyManager>
         Logger._instance.Setup(m_ParticipantID);
 
         m_TaskCounter = 0;
-        Configs.TaskBalance.TryGetValue(m_ParticipantID % 1, out m_Tasks);
+        Configs.TaskBalance.TryGetValue(m_ParticipantID % 2, out m_Tasks);
         m_Task = m_Tasks[m_TaskCounter];
-        m_Manipulation = m_Task.GetMANIPULATION();
+        //m_Manipulation = m_Task.GetMANIPULATION();
         m_Selection = m_Task.GetSELECTION();
 
         Logger._instance.LogParticipantInformation(m_ParticipantID, m_Tasks.ToArray());
@@ -744,15 +878,17 @@ public class StudyManager : Singleton<StudyManager>
         //CheckPastExperimentData();
 
         //StartCoroutine(ShowInstruction());
+        
 
         if (!m_Peephole_Device.activeSelf) m_Peephole_Device.SetActive(true);
         if (!m_Peephole_Window.activeSelf) m_Peephole_Window.SetActive(true);
 
-        InitializePeepholeWindow();
+        InitializePeepholeDevice();
 
         // test procedure
         onTaskstart();
 
+        isExperimentStarted = true;
     }
 
     //private IEnumerator waitB4NextTask(bool isVis)
@@ -862,21 +998,32 @@ public class StudyManager : Singleton<StudyManager>
         m_currentTrial.GetComponent<TargetSelectable>().SelectStatus = TargetSelectable.SELECTSTATUS.BEFORE_SELECTED;
         m_currentTrial.GetComponent<TargetSelectable>().UpdateMaterial(m_NextSelectableMat);
     }
+
+
     private void StartTrials()
     {
-        int startTrial = rng.Next(Configs.NUM_TRIALS);
+        LoadTargetsBasedOnBlockID(m_blockIdx, Configs.IDs[m_idIdx]);
 
-        foreach (GameObject go in m_targets[m_blockIdx][m_idIdx])
+        foreach (GameObject go in m_targets)
         {
-            go.SetActive(true);
             m_Peephole_Window.GetComponent<PeepholeWindowManager>().AddObject(go);
+            go.SetActive(false);
         }
 
         m_Peephole_Window.GetComponent<PeepholeWindowManager>().InitializeMeshes();
-
-        m_currentTrial = m_targets[m_blockIdx][m_idIdx][startTrial];
+        m_currentTrial = m_targets[0];
+        m_currentTrial.SetActive(true);
         UpdateCurrentTrialStatus();
-        // Highlight the current Trial
+
+        string[] condition = m_currentTrial.name.Split('_'); ;
+        string[] input;
+
+        input = new string[] {
+            Time.time.ToString().Replace(",","."), m_Selection.ToString(), condition[1], condition[3], condition[5], condition[7],
+            m_currentTrial.transform.position.ToString("F6").Replace(',', ';')
+        };
+
+        Logger._instance.LogTrial(input);
 
     }
 
@@ -899,16 +1046,19 @@ public class StudyManager : Singleton<StudyManager>
         if (!m_ishandlingErrorTrials)
         {
             m_trialIdx += 1;
+
             if (m_trialIdx == m_trialNum)
             {
                 m_currentTrial = null;
 
-                foreach (GameObject go in m_targets[m_blockIdx][m_idIdx])
-                {
-                    go.SetActive(false);
-                }
-
                 m_Peephole_Window.GetComponent<PeepholeWindowManager>().RemoveObjects();
+
+                for (int i = 0; i < m_targets.Count; i ++)
+                {
+                    if (m_targets[i].activeSelf)  m_targets[i].SetActive(false);
+                    Destroy(m_targets[i]);
+                }
+                m_targets.Clear();
 
                 m_idIdx += 1;
 
@@ -930,6 +1080,9 @@ public class StudyManager : Singleton<StudyManager>
                         {
                             onTaskFinish();
                             return;
+                        } else
+                        {
+                            StartTrials();
                         }
                     }
                 } else
@@ -939,10 +1092,20 @@ public class StudyManager : Singleton<StudyManager>
             } 
             else
             {
-
-
-                m_currentTrial = m_currentTrial.GetComponent<TargetSelectable>().GetNextNeighbor();
+                m_currentTrial.SetActive(false);
+                m_currentTrial = m_targets[m_trialIdx];
+                m_currentTrial.SetActive(true);
                 UpdateCurrentTrialStatus();
+
+                string[] condition = m_currentTrial.name.Split('_'); ;
+                string[] input;
+
+                input = new string[] {
+                    Time.time.ToString().Replace(",","."), m_Selection.ToString(), condition[1], condition[3], condition[5], condition[7],
+                    m_currentTrial.transform.position.ToString("F6").Replace(',', ';')
+                };
+
+                Logger._instance.LogTrial(input);
             }
             //if (!m_ishandlingErrorTrials)
             //{
@@ -1015,43 +1178,52 @@ public class StudyManager : Singleton<StudyManager>
         if (isPastExperiemtnLoaded)
         {
             m_Task = m_Tasks[m_TaskCounter];
-            m_Manipulation = m_Task.GetMANIPULATION();
+            //m_Manipulation = m_Task.GetMANIPULATION();
             m_Selection = m_Task.GetSELECTION();
 
-            m_InputManager.EnableManipulationConstraints();
+            //m_InputManager.EnableManipulationConstraints();
 
             m_blockIdx = m_pastExperimentData[1];
             //m_amplituteIdx = m_pastExperimentData[2];
             //m_widthIdx = m_pastExperimentData[3];
             m_trialIdx = m_pastExperimentData[4];
-            m_sizeIdx = m_pastExperimentData[5];
             m_errorCounter = 0;
             m_errorTrials.Clear();
             m_selectionErrBlock.Clear();
 
             // spawntargetsbased on the task type
-            SpawnTargets();
+            //SpawnTargets();
             isPastExperiemtnLoaded = false;
         }
         else
         {
             m_Selection = m_Task.GetSELECTION();
-            m_Manipulation = m_Task.GetMANIPULATION();
+            //m_Manipulation = m_Task.GetMANIPULATION();
 
-            m_InputManager.EnableManipulationConstraints();
+            //m_InputManager.EnableManipulationConstraints();
+
+            if (m_Selection == Configs.SELECTION.COUPLED)
+            {
+                m_touchTracker.HandleVisual(false);
+            } else if (m_Selection == Configs.SELECTION.DECOUPLED)
+            {
+                m_touchTracker.HandleVisual(true);
+            }
+
+            string[] input = new string[] { Time.time.ToString().Replace(",", "."), "start", m_Selection.ToString() };
+            Logger._instance.LogTask(input);
 
             m_blockIdx = 0;
             //m_amplituteIdx = 0;
             //m_widthIdx = 0;
             m_trialIdx = 0;
             m_idIdx = 0;
-            m_sizeIdx = 0;
             m_errorCounter = 0;
             m_errorTrials.Clear();
             m_selectionErrBlock.Clear();
 
             // spawntargetsbased on the task type
-            SpawnTargets();
+            // SpawnTargets();
         }
 
         //string[] input = new string[] { time.time.tostring().replace(",", ";"), "start", _currenttask.tostring() };
@@ -1064,7 +1236,7 @@ public class StudyManager : Singleton<StudyManager>
 
     private void onTaskFinish()
     {
-        string[] input = new string[] { Time.time.ToString().Replace(",", "."), "end", m_Manipulation.ToString() };
+        string[] input = new string[] { Time.time.ToString().Replace(",", "."), "end", m_Selection.ToString() };
         Logger._instance.LogTask(input);
 
         DestroAllTargets();
@@ -1091,15 +1263,23 @@ public class StudyManager : Singleton<StudyManager>
         {
 
             m_Task = m_Tasks[m_TaskCounter];
-            m_Manipulation = m_Task.GetMANIPULATION();
+            //m_Manipulation = m_Task.GetMANIPULATION();
             m_Selection = m_Task.GetSELECTION();
+
+            if (m_Selection == Configs.SELECTION.COUPLED)
+            {
+                m_touchTracker.HandleVisual(false);
+            }
+            else if (m_Selection == Configs.SELECTION.DECOUPLED)
+            {
+                m_touchTracker.HandleVisual(true);
+            }
 
             m_blockIdx = 0;
             //m_amplituteIdx = 0;
             //m_widthIdx = 0;
             m_idIdx = 0;
             m_trialIdx = 0;
-            m_sizeIdx = 0;
 
             m_TaskUI.GetComponent<TaskHandler>().ShowNextTask();
         }

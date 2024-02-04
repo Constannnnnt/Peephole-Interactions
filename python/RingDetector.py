@@ -136,6 +136,9 @@ product_id = 0x8054  # Replace with your actual product ID
 app = QtWidgets.QApplication([])
 win = pg.GraphicsLayoutWidget(show=True, title="Real-Time Plot")
 plot = win.addPlot(title="Time-Series Data")
+plot.setYRange(0, 300)
+# plot.getAxis('left').setRange(0, 1)
+# plot.getAxis('left').setTicks([(i, f"{i:.2f}") for i in range(0, 11, 1)])
 curve1 = plot.plot(pen='y')
 curve2 = plot.plot(pen="g")
 curve3 = plot.plot(pen="b")
@@ -143,8 +146,8 @@ curve4 = plot.plot(pen="r")
 curve5 = plot.plot(pen="purple")
 
 # The filtered signal
-min_cutoff = 0.01
-beta = 0.01
+min_cutoff = 0.006
+beta = 0.001
 one_euro_filter = OneEuroFilter(
     0, 0,
     min_cutoff=min_cutoff,
@@ -322,7 +325,7 @@ def thresholding_algo(y, lag, threshold, influence):
                 avgFilter = np.asarray(avgFilter),
                 stdFilter = np.asarray(stdFilter))
 
-def merge_array(arr, threshold=5):
+def merge_array(arr, threshold=10):
     result = []
     current_group = []
     
@@ -331,12 +334,12 @@ def merge_array(arr, threshold=5):
         if not current_group or abs(num - current_group[-1]) <= threshold:
             current_group.append(num)
         else:
-            result.append(min(current_group))
+            result.append(max(current_group))
             current_group = [num]
 
     # Append the last group
     if current_group:
-        result.append(min(current_group))
+        result.append(max(current_group))
         
     result = result[::-1]
     return result
@@ -362,18 +365,21 @@ def update_plot():
     # # Now 'y' is your template signal
     # template = y
     # Read data from the HID device
-    data = device.read(1)  # Adjust the buffer size as needed
+    dataRaw = device.read(2)  # Adjust the buffer size as needed
     threshold = 2
     threshold_window_size = 10
     
-    lag = 10
-    threshold = 4.5
-    influence = 0.5
+    lag = 30
+    threshold = 3
+    influence = 0
     amplitude_threshold = 0.1
+    
+    data = (dataRaw[0] << 8) + dataRaw[1]
     
     if data:
         # Process the received data
-        data[0] -= 11
+        data -= 11
+        
         if (len(time_data) < 300):
             time_data.append(len(time_data))
         # value_data.put(data[0])  # Assuming the first byte of data is the value
@@ -399,15 +405,16 @@ def update_plot():
         # y6 = gaussian_filter1d(filter_value_list, 5)
         
         scaler = robustscaler.fit(value_list)
-        d = scaler.transform(data[0])
+        d = scaler.transform(data)
         
         norm_d = normlizer.min_max_scale(d)
-        value_data.put(norm_d)
+        value_data.put(data)
         normlizer.update_min_max(d)
         
-        d = one_euro_filter(time.time() * 1000, norm_d)
+        d = one_euro_filter(time.time() * 1000, data)
         
         filter_value_data.put(d)
+    
 
         filter_value_list = list(filter_value_data.queue)
         value_list = list(value_data.queue)
@@ -428,9 +435,7 @@ def update_plot():
         #         filter_value_data.queue.clear()
         if (len(filter_value_list) > lag):
             result = thresholding_algo(filter_value_list, lag=lag, threshold=threshold, influence=influence)
-            # these will produce the indexes for the peaks
-            true_peaks = np.where(np.abs(result["signals"]) > 0)[0]
-            
+            # these will produce the indexes for the peaks            
             
             # a real peak will have a start and end index: filter out all candidate peaks
             # print("---------------original---------")
@@ -460,26 +465,37 @@ def update_plot():
             
             # ## we get the indexes, now we use the amplitude for further filtering
             # clean_true_peaks = np.delete(true_peaks, removal_idx) 
-            merged_peaks = merge_array(true_peaks)
+            
+            
+            peaks = np.concatenate(np.where(np.array(filter_value_list) > 50)).tolist()
+
+            merged_peaks = merge_array(peaks)
+
+            if len(merged_peaks) != 0:
+                print(merged_peaks)
+            
+            # print(merged_peaks)
             
             # if (test_peak != len(merged_peaks)):
             #     print(len(merged_peaks))
             #     test_peak = len(merged_peaks)
             
             # remove non-positive signal
-            non_pos_signals_idx = [i for i, peak in enumerate(merged_peaks) if filter_value_list[peak] <= 0 or result["signals"][peak] <= 0]
-            non_pos_signals = [merged_peaks[i] for i in non_pos_signals_idx]
+            # non_pos_signals_idx = [i for i, peak in enumerate(merged_peaks) if filter_value_list[peak] <= 0 or result["signals"][peak] <= 0]
+            # non_pos_signals = [merged_peaks[i] for i in non_pos_signals_idx]
             
             # these are just for visualizations
-            removed_signals = copy.deepcopy(result["signals"])
-            for signal in non_pos_signals:
-                removed_signals[signal - 1:signal + 1] = 0
+            # removed_signals = copy.deepcopy(result["signals"])
+            # for signal in non_pos_signals:
+            #    removed_signals[signal - 1:signal + 1] = 0
 
-            merged_peaks = np.delete(merged_peaks, non_pos_signals_idx)
+            # merged_peaks = np.delete(merged_peaks, non_pos_signals_idx)
+            
+            # print(merged_peaks)
             
             # I will not handle pesudo peaks here
             
-            
+            # 
                 
             
             
@@ -514,8 +530,10 @@ def update_plot():
                 
             #     for a in tmp:
             #         amplitude.remove(a)
-            curve4.setData(time_data, result["signals"])
-            curve2.setData(time_data, removed_signals)
+            # curve4.setData(time_data, result["signals"])
+            curve4.setData(time_data, filter_value_list)
+
+            # curve2.setData(time_data, removed_signals)
 
         # mv = moving_average(y3, 50)
         # emv = exponential_moving_average(y3, 5)
@@ -553,8 +571,8 @@ def update_plot():
         # curve1.setData(time_data, value_list)
         # curve1.setData(time_data, mv)
         # curve1.setData(time_data, emv)
-        curve2.setData(time_data, y6)
-        curve3.setData(time_data, list(filter_value_data.queue))
+        # curve2.setData(time_data, y6)
+        # curve2.setData(time_data, list(filter_value_data.queue))
         # curve4.setData(time_data, mv)
         # curve5.setData(time_data, d1)
         
@@ -567,7 +585,7 @@ def update_plot():
 # Set up a timer to call the update_plot function at a specified interval
 timer = QtCore.QTimer()
 timer.timeout.connect(update_plot)
-timer.start(10)  # Adjust the timer interval as needed (in milliseconds)
+timer.start(5)  # Adjust the timer interval as needed (in milliseconds)
 
 # Start the application event loop
 if __name__ == '__main__':

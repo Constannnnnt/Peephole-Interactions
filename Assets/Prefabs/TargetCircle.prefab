@@ -299,6 +299,10 @@ MonoBehaviour:
   m_UnSelectedUnHoverred: {fileID: 2100000, guid: 3e6a829556c5be94b91b1e33a6db5208, type: 2}
   m_NextSelectableUnHoverred: {fileID: 2100000, guid: f888427a82a63904fbd4b5a5646f8966, type: 2}
   m_NextSelectableHoverred: {fileID: 2100000, guid: 238386b06eb24bd408698d5550b2d557, type: 2}
+  m_CaliUnSelectedUnHoverred: {fileID: 2100000, guid: ffdd7e1caedeeaa41ba3eec5e029f46b, type: 2}
+  m_CaliSelectedUnHoverred: {fileID: 2100000, guid: cf272e03dbadc8e469ad6ea8065ac292, type: 2}
+  m_CaliSelected: {fileID: 2100000, guid: f3ba99b693c67e04a8fffabf9cdb50e2, type: 2}
+  m_CaliHoverred: {fileID: 2100000, guid: 62825a7f03a961c49b11ed5c5b9aff4d, type: 2}
   TrialIndex: 0
   PWM: {fileID: 0}
 --- !u!114 &-8359532290810868945

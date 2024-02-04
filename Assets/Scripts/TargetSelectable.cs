@@ -30,6 +30,8 @@ public class TargetSelectable : MonoBehaviour
     [SerializeField]
     private PeepholeReveal m_PeepholeReveal;
 
+    private bool m_IsSelected;
+
     [SerializeField]
     private Material m_Selected;
     [SerializeField]
@@ -40,6 +42,14 @@ public class TargetSelectable : MonoBehaviour
     private Material m_NextSelectableUnHoverred;
     [SerializeField]
     private Material m_NextSelectableHoverred;
+    [SerializeField]
+    private Material m_CaliUnSelectedUnHoverred;
+    [SerializeField]
+    private Material m_CaliSelectedUnHoverred;
+    [SerializeField]
+    private Material m_CaliSelected;
+    [SerializeField]
+    private Material m_CaliHoverred;
 
     private HashSet<GameObject> m_neighbors = new HashSet<GameObject>();
 
@@ -93,11 +103,58 @@ public class TargetSelectable : MonoBehaviour
 
     public void OnSelect()
     {
+        SelectionLogger._instance.OnLogSelection();
         StudyManager._instance.OnTrialUpdate(this);
+    }
+
+
+    public void onHoverTrigger()
+    {
+        if (this.gameObject.tag == "TARGETS")
+        {
+            UpdateMaterial(m_UnSelectedHoverred);
+            UpdateMaterialBuffer();
+        }
+        else if (this.gameObject.tag == "CALITARGETS")
+        {
+            UpdateMaterial(m_CaliHoverred);
+        }
+
+    }
+
+    public void onUnHoverTrigger()
+    {
+        if (this.gameObject.tag == "TARGETS")
+        {
+            UpdateMaterial(m_UnSelectedUnHoverred);
+            UpdateMaterialBuffer();
+        }
+        else if (this.gameObject.tag == "CALITARGETS")
+        {
+            UpdateMaterial(m_CaliUnSelectedUnHoverred);
+        }
+    }
+
+    public void onSelectTrigger()
+    {
+        if (this.gameObject.tag == "TARGETS")
+        {
+            OnSelect();
+
+            UpdateMaterial(m_Selected);
+
+            UpdateMaterialBuffer();
+        } else if (this.gameObject.tag == "CALITARGETS")
+        {
+            UpdateMaterial(m_CaliSelected);
+        }
+
     }
 
     public void UpdateMaterialBuffer()
     {
+        if (PWM == null) return;
+
         ComputeBuffer ret = PWM.GetResultBufferByIdx(TrialIndex);
 
         if (ret == null) return;
@@ -107,58 +164,95 @@ public class TargetSelectable : MonoBehaviour
 
     public void UpdateMaterial(Material mat)
     {
-        //if (SelectStatus == SELECTSTATUS.JUST_SELECTED)
-        //{
 
-        //}
-
-        if (mat == m_NextSelectableUnHoverred)
+        if (this.gameObject.tag == "TARGETS")
         {
-            // the only place will trigger this is in studyManager.cs
-            if (m_Render == null)
+            if (mat == m_NextSelectableUnHoverred)
             {
-                m_Render = GetComponent<MeshRenderer>();
-            }
-            m_Render.material = mat;
-            UpdateMaterialBuffer();
-            return;
-        }
-
-        if (SelectableStatus == SELECTABLESTATUS.SELECTABLE)
-        {
-
-            if (mat == m_UnSelectedHoverred)
-            {
-                if (SelectStatus == SELECTSTATUS.BEFORE_SELECTED)
+                // the only place will trigger this is in studyManager.cs
+                if (m_Render == null)
                 {
-                    m_Render.material = m_NextSelectableHoverred;
+                    m_Render = GetComponent<MeshRenderer>();
                 }
-                else
-                {
-                    m_Render.material = mat;
-                }
-            }
-            else if (mat == m_UnSelectedUnHoverred)
-            {
-                if (SelectStatus == SELECTSTATUS.JUST_SELECTED)
-                {
-                    SelectStatus = SELECTSTATUS.BEEN_SELECTED;
-                    m_Render.material = m_UnSelectedUnHoverred;
-                }
-                else if (SelectStatus == SELECTSTATUS.BEFORE_SELECTED)
-                {
-                    m_Render.material = m_NextSelectableUnHoverred;
-                }
-                else
-                {
-                    m_Render.material = mat;
-                }
-            }
-            else if (mat == m_Selected)
-            {
                 m_Render.material = mat;
-                SelectStatus = SELECTSTATUS.JUST_SELECTED;
+                UpdateMaterialBuffer();
+                return;
             }
+
+            if (SelectableStatus == SELECTABLESTATUS.SELECTABLE)
+            {
+
+                if (mat == m_UnSelectedHoverred)
+                {
+                    if (SelectStatus == SELECTSTATUS.BEFORE_SELECTED)
+                    {
+                        m_Render.material = m_NextSelectableHoverred;
+                    }
+                    else
+                    {
+                        m_Render.material = mat;
+                    }
+                }
+                else if (mat == m_UnSelectedUnHoverred)
+                {
+                    if (SelectStatus == SELECTSTATUS.JUST_SELECTED)
+                    {
+                        SelectStatus = SELECTSTATUS.BEEN_SELECTED;
+                        m_Render.material = m_UnSelectedUnHoverred;
+                    }
+                    else if (SelectStatus == SELECTSTATUS.BEFORE_SELECTED)
+                    {
+                        m_Render.material = m_NextSelectableUnHoverred;
+                    }
+                    else
+                    {
+                        m_Render.material = mat;
+                    }
+                }
+                else if (mat == m_Selected)
+                {
+                    m_Render.material = mat;
+                    SelectStatus = SELECTSTATUS.JUST_SELECTED;
+                }
+            }
+        }
+        else if (this.gameObject.tag == "CALITARGETS")
+        {
+            if (SelectableStatus == SELECTABLESTATUS.SELECTABLE)
+            {
+                if (mat == m_CaliHoverred)
+                {
+                    if (SelectStatus == SELECTSTATUS.BEEN_SELECTED)
+                    {
+                        m_Render.material = m_CaliSelected;
+                    } else
+                    {
+                        m_Render.material = mat;
+                    }
+                }
+                else if (mat == m_CaliUnSelectedUnHoverred)
+                {
+                    if (SelectStatus == SELECTSTATUS.JUST_SELECTED)
+                    {
+                        SelectStatus = SELECTSTATUS.BEEN_SELECTED;
+                        m_Render.material = m_CaliSelectedUnHoverred;
+                    }
+                    else if (SelectStatus == SELECTSTATUS.BEEN_SELECTED)
+                    {
+                        m_Render.material = m_CaliSelectedUnHoverred;
+                    }
+                    else
+                    {
+                        m_Render.material = mat;
+                    }
+                }
+                else if (mat == m_CaliSelected)
+                {
+                    m_Render.material = mat;
+                    SelectStatus = SELECTSTATUS.JUST_SELECTED;
+                }
+            }
+            
         }
     }
 }

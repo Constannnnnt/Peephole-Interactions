@@ -244,11 +244,27 @@ public static class Configs
         }
     }
 
-    public static Dictionary<int, List<EXPTASK1>> TaskBalance = new Dictionary<int, List<EXPTASK1>>
+    public struct EXPTASK2
+    {
+        public SELECTION selection;
+
+        public EXPTASK2(SELECTION s)
+        {
+            selection = s;
+        }
+
+        public SELECTION GetSELECTION()
+        {
+            return selection;
+        }
+    }
+    public static Dictionary<int, List<EXPTASK2>> TaskBalance = new Dictionary<int, List<EXPTASK2>>
     {
         // Factorial Latin Square
-        [0] = new List<EXPTASK1> { new EXPTASK1(Configs.MANIPULATION.SCROLL, Configs.SELECTION.COUPLED),
-                                   new EXPTASK1(Configs.MANIPULATION.TILT, Configs.SELECTION.COUPLED)},
+        [0] = new List<EXPTASK2> { new EXPTASK2(Configs.SELECTION.COUPLED),
+                                   new EXPTASK2(Configs.SELECTION.DECOUPLED)},
+        [1] = new List<EXPTASK2> { new EXPTASK2(Configs.SELECTION.DECOUPLED),
+                                   new EXPTASK2(Configs.SELECTION.COUPLED)},
     };
 
     //public static Dictionary<int, List<EXPTASK1>> TaskBalance = new Dictionary<int, List<EXPTASK1>>
@@ -273,8 +289,8 @@ public static class Configs
     //};
 
     public static int NUM_TASKs = TaskBalance[0].Count;
-    public const int NUM_BLOCKS = 1;
-    public static int NUM_TRIALS = 13;
+    public const int NUM_BLOCKS = 2;
+    public static int NUM_TRIALS = 5;
     public static Vector3 ANCHOR_POS = new Vector3(0f, 0.7f, 0.4f);
     public static float ANCHOR_DOWN = 0.2f;
     public static float ANCHOR_FORWARD = 0.35f;
@@ -284,15 +300,21 @@ public static class Configs
     public static float TIME_TASK = 30f;
     public static float TIME_TASK_DESC = 10f;
 
-    public static float[] AMPLITUDEs = { 0.32f}; // {0.09f, 0.125f, 0.16f}; // {0.1f, 0.2f, 0.3f};
-    public static float[] WIDTHs = { 4f };// { 0.03f, 0.05f}; // { 0.04f, 0.08f, 0.12f};
+    public static float[] AMPLITUDEs = { 0.36f, 0.48f}; // {0.09f, 0.125f, 0.16f}; // {0.1f, 0.2f, 0.3f};
+    public static float[] WIDTHs = { 2f, 4f};// { 0.03f, 0.05f}; // { 0.04f, 0.08f, 0.12f};
     public static float[] SIZEs = { 16f };
-    public static Dictionary<float, Tuple<float, float>> IDs = AMPLITUDEs
+    public static Dictionary<float, Tuple<float, float>> UNSORTED_IDs = AMPLITUDEs
             .SelectMany(amplitude => WIDTHs, (amplitude, width) => new { Key = Mathf.Log(((amplitude * 100) / width + 1), 2), Value = new Tuple<float, float>(amplitude, width) })
             .ToDictionary(pair => pair.Key, pair => pair.Value);
-
+    public static SortedDictionary<float, Tuple<float, float>> SORTED_IDs = new SortedDictionary<float, Tuple<float, float>>(UNSORTED_IDs);
+    public static List<float> IDs = new List<float>(SORTED_IDs.Keys);
     public static int[] TRAIL_ORDERs = Enumerable.Range(0, NUM_TRIALS).ToArray();
 
     public static int NUM_TOTAL_TRIALS = NUM_TRIALS * AMPLITUDEs.Length * WIDTHs.Length;
+
+    public static void PrintArray<T>(T[] arr, string arr_lable)
+    {
+        Debug.Log(arr_lable + ": " + string.Join(", ", arr));
+    }
 
 }

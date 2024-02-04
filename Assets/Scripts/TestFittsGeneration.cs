@@ -49,7 +49,7 @@ public class FittsLawReciprocalTask : MonoBehaviour
             {
                 if (i != j)
                 {
-                    Debug.Log(i + " " + j + " " + Mathf.Abs(Vector3.Distance(targets[i].transform.position, targets[j].transform.position) - amplitude).ToString("F5"));
+                    //Debug.Log(i + " " + j + " " + Mathf.Abs(Vector3.Distance(targets[i].transform.position, targets[j].transform.position) - amplitude).ToString("F5"));
                 }
                 if (i!= j && Mathf.Abs(Vector3.Distance(targets[i].transform.position, targets[j].transform.position) - amplitude) < 0.00001f)
                 {

@@ -24,6 +24,10 @@ public class PeepholeWindowManager : MonoBehaviour
     private int kernelIndex;
     private bool m_init;
 
+    private void Awake()
+    {
+        m_init = false;
+    }
 
     private void OnEnable()
     {
@@ -37,7 +41,6 @@ public class PeepholeWindowManager : MonoBehaviour
         m_peepholeMesh = m_peepholeFilter.mesh;
         peepholeVertices = m_peepholeMesh.vertices;
         kernelIndex = m_intersecCS.FindKernel("CSMain");
-        m_init = false;
     }
 
     private void UpdatePeepholeVertex()
@@ -53,7 +56,6 @@ public class PeepholeWindowManager : MonoBehaviour
             m_PeepholeVertexBuffer = new ComputeBuffer(worldPeepholeVertices.Length, sizeof(float) * 3);
             m_PeepholeVertexBuffer.SetData(worldPeepholeVertices);
             m_intersecCS.SetBuffer(kernelIndex, "_ColliderVertices", m_PeepholeVertexBuffer);
-
         }
     }
 
@@ -133,7 +135,6 @@ public class PeepholeWindowManager : MonoBehaviour
 
         if (!m_init) return;
 
-
         if (this.enabled)
         {
             UpdatePeepholeVertex();
@@ -168,9 +169,9 @@ public class PeepholeWindowManager : MonoBehaviour
     {
         TargetSelectable ts = m_targets[trialIdx].GetComponent<TargetSelectable>();
         MeshCollider mc = m_targets[trialIdx].GetComponent<MeshCollider>();
+
         if (visiblePercent < 0.0001)
         {
-
             if (ts.SelectableStatus == TargetSelectable.SELECTABLESTATUS.SELECTABLE)
             {
                 ts.SelectableStatus = TargetSelectable.SELECTABLESTATUS.UNSELECTABLE;

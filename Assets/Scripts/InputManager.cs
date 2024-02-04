@@ -13,6 +13,10 @@ public class InputManager : Singleton<InputManager>
     [SerializeField]
     private GameObject m_RightController;
     [SerializeField]
+    private GameObject m_LeftAnchor;
+    [SerializeField]
+    private GameObject m_RightAnchor;
+    [SerializeField]
     private GameObject m_LeftHand;
     [SerializeField]
     private GameObject m_RightHand;
@@ -34,6 +38,7 @@ public class InputManager : Singleton<InputManager>
     private GameObject m_OrginalLeftControllerRay;
     [SerializeField]
     private GameObject m_OriginalRightControllerRay;
+    public SelectionLogger SL;
 
 
 
@@ -51,6 +56,19 @@ public class InputManager : Singleton<InputManager>
         
     }
 
+    public void ChangeControllerStatus(Handedness handedness, bool status)
+    {
+        if (handedness == Handedness.Left)
+        {
+            m_LeftController.SetActive(status);
+            m_LeftAnchor.SetActive(status);
+        } else if (handedness == Handedness.Right)
+        {
+            m_RightAnchor.SetActive(status);
+            m_RightController.SetActive(status);
+        }
+    }
+
     public void SetOriginalRayInteractors(bool status)
     {
         m_OrginalLeftControllerRay.SetActive(status);
@@ -59,20 +77,26 @@ public class InputManager : Singleton<InputManager>
 
     public void EnableControllerRay(GrabInteractor grabber) 
     {
-        // Make sure grabber grabs the correct peephole device
-        if (grabber.HasInteractable && grabber.Interactable != null && grabber.Interactable.name == "Peephole Device" && m_GrabHandedness == Handedness.None)
+        if (StudyManager._instance.m_Selection == Configs.SELECTION.COUPLED)
         {
-            if (grabber.gameObject.TryGetComponent<ControllerRef>(out var controller)) {
-                if (controller.Handedness == Handedness.Left)
+            SelectionLogger._instance.OnLogEvent();
+            // Make sure grabber grabs the correct peephole device
+            if (grabber.HasInteractable && grabber.Interactable != null && grabber.Interactable.name == "Peephole Device" && m_GrabHandedness == Handedness.None)
+            {
+                if (grabber.gameObject.TryGetComponent<ControllerRef>(out var controller))
                 {
-                    m_LeftControllerRay.SetActive(true);
-                    m_PeepholeRay.InjectSelector(m_LeftControllerRay.GetComponentInChildren<ControllerSelector>());
-                    m_GrabHandedness = Handedness.Left;
-                } else
-                {
-                    m_RightControllerRay.SetActive(true);
-                    m_PeepholeRay.InjectSelector(m_RightControllerRay.GetComponentInChildren<ControllerSelector>());
-                    m_GrabHandedness = Handedness.Right;
+                    if (controller.Handedness == Handedness.Left)
+                    {
+                        m_LeftControllerRay.SetActive(true);
+                        m_PeepholeRay.InjectSelector(m_LeftControllerRay.GetComponentInChildren<ControllerSelector>());
+                        m_GrabHandedness = Handedness.Left;
+                    }
+                    else
+                    {
+                        m_RightControllerRay.SetActive(true);
+                        m_PeepholeRay.InjectSelector(m_RightControllerRay.GetComponentInChildren<ControllerSelector>());
+                        m_GrabHandedness = Handedness.Right;
+                    }
                 }
             }
         }
@@ -80,14 +104,18 @@ public class InputManager : Singleton<InputManager>
 
     public void DisableControllerRay()
     {
-        if (m_GrabHandedness == Handedness.Left)
+        if (StudyManager._instance.currentSelection == Configs.SELECTION.COUPLED)
         {
-            m_LeftControllerRay.SetActive(false);
-        } else if (m_GrabHandedness == Handedness.Right)
-        {
-            m_RightControllerRay.SetActive(false);
+            if (m_GrabHandedness == Handedness.Left)
+            {
+                m_LeftControllerRay.SetActive(false);
+            }
+            else if (m_GrabHandedness == Handedness.Right)
+            {
+                m_RightControllerRay.SetActive(false);
+            }
+            m_GrabHandedness = Handedness.None;
         }
-        m_GrabHandedness = Handedness.None;
     }
 
     private void InitGrabbleConstraints()
@@ -103,37 +131,37 @@ public class InputManager : Singleton<InputManager>
 
     public void EnableManipulationConstraints()
     {
-        InitGrabbleConstraints();
-        if (StudyManager._instance.currentManipulation == Configs.MANIPULATION.SCROLL)
-        {
-            m_OneGrabTranslateTransformer.Constraints.MinY.Constrain = true;
-            m_OneGrabTranslateTransformer.Constraints.MinY.Value = 0;
-            m_OneGrabTranslateTransformer.Constraints.MaxY.Constrain = true;
-            m_OneGrabTranslateTransformer.Constraints.MinY.Value = 0;
+        //InitGrabbleConstraints();
+        //if (StudyManager._instance.currentManipulation == Configs.MANIPULATION.SCROLL)
+        //{
+        //    m_OneGrabTranslateTransformer.Constraints.MinY.Constrain = true;
+        //    m_OneGrabTranslateTransformer.Constraints.MinY.Value = 0;
+        //    m_OneGrabTranslateTransformer.Constraints.MaxY.Constrain = true;
+        //    m_OneGrabTranslateTransformer.Constraints.MinY.Value = 0;
 
-            m_OneGrabTranslateTransformer.Initialize(m_PeepholeGrabble);
-            m_PeepholeGrabble.InjectOptionalOneGrabTransformer(m_OneGrabTranslateTransformer);
+        //    m_OneGrabTranslateTransformer.Initialize(m_PeepholeGrabble);
+        //    m_PeepholeGrabble.InjectOptionalOneGrabTransformer(m_OneGrabTranslateTransformer);
 
-        } else if (StudyManager._instance.currentManipulation == Configs.MANIPULATION.SCALE)
-        {
-            m_OneGrabTranslateTransformer.Constraints.MinX.Constrain = true;
-            m_OneGrabTranslateTransformer.Constraints.MinX.Value = 0;
-            m_OneGrabTranslateTransformer.Constraints.MaxX.Constrain = true;
-            m_OneGrabTranslateTransformer.Constraints.MaxX.Value = 0;
-            m_OneGrabTranslateTransformer.Constraints.MinZ.Constrain = true;
-            m_OneGrabTranslateTransformer.Constraints.MinZ.Value = 0;
-            m_OneGrabTranslateTransformer.Constraints.MaxZ.Constrain = true;
-            m_OneGrabTranslateTransformer.Constraints.MaxZ.Value = 0;
+        //} else if (StudyManager._instance.currentManipulation == Configs.MANIPULATION.SCALE)
+        //{
+        //    m_OneGrabTranslateTransformer.Constraints.MinX.Constrain = true;
+        //    m_OneGrabTranslateTransformer.Constraints.MinX.Value = 0;
+        //    m_OneGrabTranslateTransformer.Constraints.MaxX.Constrain = true;
+        //    m_OneGrabTranslateTransformer.Constraints.MaxX.Value = 0;
+        //    m_OneGrabTranslateTransformer.Constraints.MinZ.Constrain = true;
+        //    m_OneGrabTranslateTransformer.Constraints.MinZ.Value = 0;
+        //    m_OneGrabTranslateTransformer.Constraints.MaxZ.Constrain = true;
+        //    m_OneGrabTranslateTransformer.Constraints.MaxZ.Value = 0;
 
-            m_OneGrabTranslateTransformer.Initialize(m_PeepholeGrabble);
-            m_PeepholeGrabble.InjectOptionalOneGrabTransformer(m_OneGrabTranslateTransformer);
-        } else if (StudyManager._instance.currentManipulation == Configs.MANIPULATION.TILT)
-        {
+        //    m_OneGrabTranslateTransformer.Initialize(m_PeepholeGrabble);
+        //    m_PeepholeGrabble.InjectOptionalOneGrabTransformer(m_OneGrabTranslateTransformer);
+        //} else if (StudyManager._instance.currentManipulation == Configs.MANIPULATION.TILT)
+        //{
 
-            m_OneGrabFreeRotateTransformer.Initialize(m_PeepholeGrabble);
-            m_PeepholeGrabble.InjectOptionalOneGrabTransformer(m_OneGrabFreeRotateTransformer);
+        //    m_OneGrabFreeRotateTransformer.Initialize(m_PeepholeGrabble);
+        //    m_PeepholeGrabble.InjectOptionalOneGrabTransformer(m_OneGrabFreeRotateTransformer);
 
-        }
+        //}
     }
 
     // For Decoupled-Selection methods, we need to have the skeleton data for hand tracking even when the controller presents
