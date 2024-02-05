@@ -2,6 +2,7 @@ using Oculus.Interaction;
 using Oculus.Interaction.Input;
 using System.Collections;
 using System.Collections.Generic;
+using Unity.VisualScripting;
 using UnityEngine;
 
 public class InputManager : Singleton<InputManager>
@@ -38,8 +39,9 @@ public class InputManager : Singleton<InputManager>
     private GameObject m_OrginalLeftControllerRay;
     [SerializeField]
     private GameObject m_OriginalRightControllerRay;
-    public SelectionLogger SL;
 
+    private bool isGrabbed = false;
+    private bool isPressed = false;
 
 
     // Start is called before the first frame update
@@ -53,7 +55,30 @@ public class InputManager : Singleton<InputManager>
     // Update is called once per frame
     void Update()
     {
-        
+        if (isGrabbed)
+        {
+            if (m_GrabHandedness == Handedness.Left)
+            {
+                if (OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger) > 0f && !isPressed) {
+                    SelectionLogger._instance.OnLogEvent();
+                    isPressed = true;
+                } else if (OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger) == 0f && isPressed)
+                {
+                    isPressed = false;
+                }
+            } else if (m_GrabHandedness == Handedness.Right)
+            {
+                if (OVRInput.Get(OVRInput.Axis1D.SecondaryIndexTrigger) > 0f && !isPressed)
+                {
+                    SelectionLogger._instance.OnLogEvent();
+                    isPressed = true;
+                }
+                else if (OVRInput.Get(OVRInput.Axis1D.SecondaryIndexTrigger) == 0f && isPressed)
+                {
+                    isPressed = false;
+                }
+            }
+        }
     }
 
     public void ChangeControllerStatus(Handedness handedness, bool status)
@@ -79,7 +104,6 @@ public class InputManager : Singleton<InputManager>
     {
         if (StudyManager._instance.m_Selection == Configs.SELECTION.COUPLED)
         {
-            SelectionLogger._instance.OnLogEvent();
             // Make sure grabber grabs the correct peephole device
             if (grabber.HasInteractable && grabber.Interactable != null && grabber.Interactable.name == "Peephole Device" && m_GrabHandedness == Handedness.None)
             {
@@ -97,6 +121,8 @@ public class InputManager : Singleton<InputManager>
                         m_PeepholeRay.InjectSelector(m_RightControllerRay.GetComponentInChildren<ControllerSelector>());
                         m_GrabHandedness = Handedness.Right;
                     }
+
+                    isGrabbed = true;
                 }
             }
         }
@@ -115,6 +141,8 @@ public class InputManager : Singleton<InputManager>
                 m_RightControllerRay.SetActive(false);
             }
             m_GrabHandedness = Handedness.None;
+
+            isGrabbed = false;
         }
     }
 

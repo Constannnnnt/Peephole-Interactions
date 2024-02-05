@@ -7969,7 +7969,7 @@ MonoBehaviour:
   m_OneGrabFreeRotateTransformer: {fileID: 0}
   m_OrginalLeftControllerRay: {fileID: 466561113}
   m_OriginalRightControllerRay: {fileID: 1916281609}
-  SL: {fileID: 0}
+  SL: {fileID: 1937441517}
 --- !u!1 &1004783991
 GameObject:
   m_ObjectHideFlags: 0

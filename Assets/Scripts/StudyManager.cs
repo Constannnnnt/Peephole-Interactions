@@ -1197,6 +1197,7 @@ public class StudyManager : Singleton<StudyManager>
         }
         else
         {
+            Configs.TaskBalance.TryGetValue(m_ParticipantID % 2, out m_Tasks);
             m_Selection = m_Task.GetSELECTION();
             //m_Manipulation = m_Task.GetMANIPULATION();
 
@@ -1261,6 +1262,7 @@ public class StudyManager : Singleton<StudyManager>
         }
         else
         {
+            Configs.TaskBalance.TryGetValue(m_ParticipantID % 2, out m_Tasks);
 
             m_Task = m_Tasks[m_TaskCounter];
             //m_Manipulation = m_Task.GetMANIPULATION();
