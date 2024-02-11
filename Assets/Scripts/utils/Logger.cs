@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using UnityEngine;
+using Newtonsoft.Json;
 
 public class Logger : Singleton<Logger>
 {
@@ -30,90 +31,84 @@ public class Logger : Singleton<Logger>
         return logger;
     }
 
-    public void LogParticipantInformation(int pid, Configs.EXPTASK2[] tasks)
+    public void LogSchema()
     {
-        LogSchema();
+        logger.WriteLine("schema, {Type: L, subtype: l, description: whether the experiment is resumed or not, data: {event: loaded/unloaded, block: int, amplitude: float, width: float, trial: int}");
+        logger.WriteLine("schema, {Type: E, subtype: e, descrption: experiment, data: {Time: datetime, type: start/end, PID: participant ID, ConditionOrder: condition order of the experiment}}");
+        logger.WriteLine("schema, {Type: E, subtype: c, descrption: condition, data: {type: start/end, value: string}}");
+        logger.WriteLine("schema, {Type: E, subtype: b, descrption: block, data: {type: start/end, value: int}}");
+        logger.WriteLine("schema, {Type: E, subtype: t, descrption: trial, data: {type: start/end, value: int, amplitude: float, width: float, position: Vector3}}");
+        logger.WriteLine("schema, {Type: I, subtype: l, descrption: lamp pose, data: {event: enterred/grabbed/pressed/unpressed/released/left/, position: vector3, rotation: vector3}}");
+        logger.WriteLine("schema, {Type: I, subtype: w, descrption: revealing window, data: {event: reveal/hide, value: float,  position: vector3, rotation: vector3}}");
+        logger.WriteLine("schema, {Type: I, subtype: f, descrption: finger sphere, data: {event: stopped/moved, position: vector3, rotation: vector3}}");
+        logger.WriteLine("schema, {Type: I, subtype: t, descrption: touch, data: {event: down/moved, position: vector3, rotation: vector3}}");
+        logger.WriteLine("schema, {Type: T, subtype: t, descrption: trial events, data: {event: hover/unhover/select/miss}}");
+        logger.Flush();
+    }
 
-        logger.WriteLine("{0}, {1}", "ParticipantID", pid.ToString());
-        string taskOrder = tasks.Aggregate("", (acc, x) => acc + x.ToString() + "/");
-        logger.WriteLine("{0}, {1}", "TaskOrder", taskOrder.Substring(0, taskOrder.Length - 1));
+    public void LogExperiment(int pid, Configs.EXPTASK2[] tasks, string status)
+    {
+        // Time, E, e, {Time: dateTime, PID: pid, conditionorder: order}
+        //logger.WriteLine("{0}, {1}", "ParticipantID", pid.ToString());
+        string conditionorder = tasks.Aggregate("", (acc, x) => acc + x.GetSELECTION().ToString() + "/");
+        //logger.WriteLine("{0}, {1}", "TaskOrder", taskOrder.Substring(0, taskOrder.Length - 1));
+        float time = (Time.unscaledTime * 1000f); // the unscaled time since the start of the game in milliseconds
+        Dictionary<string, string> data = new Dictionary<string, string>();
+        data["time"] = System.DateTime.Now.ToString("yyyy-MM-dd hh-mm-ss");
+        data["type"] = status;
+        data["pid"] = pid.ToString();
+        data["conditionorder"] = conditionorder.Substring(0, conditionorder.Length - 1);
+        string log = JsonConvert.SerializeObject(data);
+        logger.WriteLine("{0}, {1}, {2}, {3}", time, "E", "e", log);
 
         logger.Flush();
     }
 
-    public void LogSchema()
-    {
-        logger.WriteLine("schema, {type: LOAD, description: loading past data, LOAD, Time: xxx, Task: xxx, Block: xxx");
-        logger.WriteLine("schema, {type: TI, description: task informaation, TI, Time: xxx, Type: start/end, Task: xxx}");
-        logger.WriteLine("schema, {type: TRI, description: trial information, TRI, Time: xxx, Task: xxx, Block: xxx, Amplitude: xxx, Width: xxx, TrialNum: xxx, Position: xxx");
-        logger.WriteLine("schema, {type: LP, description: lamp pose, LP, Time: xxx, Position: xxx, Rotation: xxx");
-        logger.WriteLine("schema, {type: LW, description: lamp window, LW, Time: xxx, Position: xxx, Rotation: xxx");
-        logger.WriteLine("schema, {type: FM, description: finger marker information, FM, Time: xxx, Position: xxx, Rotation: xxx");
-        logger.WriteLine("schema, {type: TC, description: touch circle information, TC, Time: xxx, Position: xxx, Rotation: xxx");
-        logger.WriteLine("schema, {type: SE, description: selection events, SE, Time: xxx");
-        logger.WriteLine("schema, {type: SI, description: selection information, SI, Time: xxx");
-    }
 
-    public void LogTask(string[] input)
+    public void LogCondition(string[] input)
     {
         if (logger.BaseStream == null) return;
         logger.Flush();
-        logger.WriteLine("TI,Time:" + input[0] + ",Type:" + input[1] + ",Task:" + input[2]);
+
+        logger.WriteLine("{0}, {1}, {2}, {3}", input[0], "E", "c", input[1]);
+
         logger.Flush();
     }
+
+    public void LogBlock(string[] input)
+    {
+        if (logger.BaseStream == null) return;
+        logger.Flush();
+
+        logger.WriteLine("{0}, {1}, {2}, {3}", input[0], "E", "b", input[1]);
+
+        logger.Flush();
+    }
+
 
     public void LogTrial(string[] input)
     {
         if (logger.BaseStream == null) return;
-        logger.WriteLine("TRI,Time:" + input[0] + ",Task:" + input[1] + ",Block:" + input[2] +
-           ",Amplitude:" + input[3] + ",Width:" + input[4] + ",TrialNum:" + input[5] + ",Position:" + input[6]);
+        //logger.WriteLine("TRI,Time:" + input[0] + ",Task:" + input[1] + ",Block:" + input[2] +
+        //   ",Amplitude:" + input[3] + ",Width:" + input[4] + ",TrialNum:" + input[5] + ",Position:" + input[6]);
+        logger.WriteLine("{0}, {1}, {2}, {3}", input[0], "E", "t", input[1]);
     }
 
-    // log this information each time a trial starts 
+    // log this information each time a trial starts
 
-    public void LogLampPose(string[] input)
+    public void LogInput(string subtype, string[] input)
     {
         if (logger.BaseStream == null) return;
-        logger.WriteLine("LP,Time:" + input[0] + ",Position:" + input[1] + ",Rotation:" + input[2]);
+        logger.WriteLine("{0}, {1}, {2}, {3}", input[0], "I", subtype, input[1]);
     }
 
-    public void LogLampWindow(string[] input)
+    public void LogTargetEvents(string[] input)
     {
         if (logger.BaseStream == null) return;
-        logger.WriteLine("LW,Time:" + input[0] + ",Position:" + input[1] + ",Rotation:" + input[2]);
-    }
-
-    public void LogFingerSphere(string[] input)
-    {
-        if (logger.BaseStream == null) return;
-        logger.WriteLine("FS,Time:" + input[0] + ",Handness:" + input[1] + ",Position:" + input[2]);
-    }
-
-    public void LogTouchCircle(string[] input)
-    {
-        if (logger.BaseStream == null) return;
-        logger.WriteLine("TC,Time:" + input[0] + ",Position:" + input[1] + ",Rotation:" + input[2]);
-    }
-
-    public void LogObjectInfo(string[] input)
-    {
-        if (logger.BaseStream == null) return;
-        logger.WriteLine(input[0] + ",Time:" + input[1] + ",Position:" + input[2] + ",Rotation:" + input[3]);
-    }
-
-    public void LogSelection(string[] input)
-    {
-        if (logger.BaseStream == null) return;
-        logger.WriteLine("SI,Time:" + input[0]);
+        logger.WriteLine("{0}, {1}, {2}, {3}", input[0], "T", "t", input[1]);
         logger.Flush();
     }
 
-    public void LogSelectionEvent(string[] input)
-    {
-        if (logger.BaseStream == null) return;
-        logger.WriteLine("SE,Time:" + input[0]);
-        logger.Flush();
-    }
 
     public void LogLoadingPastData(string[] input)
     {
@@ -121,15 +116,8 @@ public class Logger : Singleton<Logger>
         logger.WriteLine("LOAD,Time:" + input[0] + ",Task:" + input[1] + ",Block:" + input[2]);
     }
 
-    public void LogEnd(string[] input)
-    {
-        if (logger.BaseStream == null) return;
-        logger.WriteLine("END,Time:" + input[0]);
-    }
-
     private void OnDestroy()
     {
-
         if (logger != null && logger.BaseStream != null)
         {
             logger.Flush();

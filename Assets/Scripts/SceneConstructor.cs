@@ -21,13 +21,16 @@ public class SceneConstructor : Singleton<SceneConstructor>
     private bool m_table_initialized;
     private Dictionary<Int32, Vector3> m_table_points;
     private Vector3[] m_table_marker_positions;
-    private Vector3[] m_transformed_table_markker_positions;
+    private Vector3[] m_transformed_table_marker_positions;
 
-    private Vector3 AnchordCenter = new Vector3(0.5f, 0, 0.5f);
+    private Dictionary<Int32, Vector3> m_display_points;
+    private Vector3[] m_display_marker_positions;
+    private Vector3[] m_transformed_display_marker_positions;
 
-    private GameObject m_tabletop;
-    private float m_tabletop_width = 0.5f;
-    private float m_tabletop_height = 0.5f * 9f / 16f;
+    private float width = 0.86f;
+    public float DisplayWidth => width;
+    private float height = 0.46f;
+    public float DisplayHeight => height;
 
     [Serializable]
     private struct Marker
@@ -96,7 +99,11 @@ public class SceneConstructor : Singleton<SceneConstructor>
         m_table_initialized = false;
         m_table_points = new Dictionary<int, Vector3>();
         m_table_surface = new Plane();
-        m_transformed_table_markker_positions = new Vector3[3];
+        m_transformed_table_marker_positions = new Vector3[3];
+
+        m_display_points = new Dictionary<int, Vector3>();
+        m_display_marker_positions = new Vector3[4];
+        m_transformed_display_marker_positions = new Vector3[4];
 
         // If the user didn't explicitly associate a client, find a suitable default.
         if (this.StreamingClient == null)
@@ -151,17 +158,35 @@ public class SceneConstructor : Singleton<SceneConstructor>
         return m_table_marker_positions;
     }
 
+    public Vector3[] GetDisplayMarkerPositions()
+    {
+        return m_display_marker_positions;
+    }
+
     public void SetTransformedTablePositions(Vector3[] tp)
     {
         for (int i = 0; i < tp.Length; i++)
         {
-            m_transformed_table_markker_positions[i] = tp[i];
+            m_transformed_table_marker_positions[i] = tp[i];
         }  
-    } 
+    }
 
     public Vector3[] GetTransformedTablePositions()
     {
-        return m_transformed_table_markker_positions;
+        return m_transformed_table_marker_positions;
+    }
+
+    public void SetTransformedDisplayPositions(Vector3[] tp)
+    {
+        for (int i = 0; i < tp.Length; i++)
+        {
+            m_transformed_display_marker_positions[i] = tp[i];
+        }
+    }
+
+    public Vector3[] GetTransformedDisplayPositions()
+    {
+        return m_transformed_display_marker_positions;
     }
 
     public void SetTouchTrackedPlane(Vector3 normal, Vector3 center)
@@ -218,6 +243,40 @@ public class SceneConstructor : Singleton<SceneConstructor>
         return markers;
     }
 
+    private void SetMarkersPositionsByName(string name, List<Marker> markers)
+    {
+        for (int i = 0; i < markers.Count; i++)
+        {
+            Marker marker = markers[i];
+            if (marker.type == "Rigid Body Marker")
+            {
+                Int32 id = Int32.Parse(marker.id[marker.id.Length - 1].ToString()) + i;
+                string[] pstr;
+                if (marker.position[1] == ' ')
+                {
+                    pstr = marker.position.Substring(2, marker.position.Length - 3).Split();
+                    pstr = pstr.Where(x => !string.IsNullOrEmpty(x)).ToArray();
+                }
+                else
+                {
+                    pstr = marker.position.Substring(1, marker.position.Length - 2).Split();
+                    pstr = pstr.Where(x => !string.IsNullOrEmpty(x)).ToArray();
+                }
+
+                // invert the x-coordinate
+                Vector3 pos = new Vector3(-float.Parse(pstr[0]), float.Parse(pstr[1]), float.Parse(pstr[2]));
+
+                if (name == "Table")
+                {
+                    m_table_points.Add(id, pos);
+                } else if (name == "Display")
+                {
+                    m_display_points.Add(id, pos);
+                }
+            }
+        }
+    }
+
     private void initTable()
     {
         if (m_table_initialized) return;
@@ -258,33 +317,22 @@ public class SceneConstructor : Singleton<SceneConstructor>
         } 
         else {
             List<Marker> markers = GetMarkersByName("Table");
-            for (int i = 0; i < markers.Count; i++)
-            {
-                Marker marker = markers[i];
-                if (marker.type == "Rigid Body Marker")
-                {
-                    Int32 id = Int32.Parse(marker.id[marker.id.Length - 1].ToString()) + i;
-                    string[] pstr;
-                    if (marker.position[1] == ' ')
-                    {
-                        pstr = marker.position.Substring(2, marker.position.Length - 3).Split();
-                        pstr = pstr.Where(x => !string.IsNullOrEmpty(x)).ToArray();
-                    } else
-                    {
-                        pstr = marker.position.Substring(1, marker.position.Length - 2).Split();
-                        pstr = pstr.Where(x => !string.IsNullOrEmpty(x)).ToArray();
-                    }
 
-                    // invert the x-coordinate
-                    Vector3 pos = new Vector3(-float.Parse(pstr[0]), float.Parse(pstr[1]), float.Parse(pstr[2]));
-                    m_table_points.Add(id, pos);
-                }
-            }
-
+            SetMarkersPositionsByName("Table", markers);
 
             if (m_table_points.Count != 3)
             {
                 m_table_points.Clear();
+                return;
+            }
+
+            markers = GetMarkersByName("Display");
+
+            SetMarkersPositionsByName("Display", markers);
+
+            if (m_display_points.Count != 4)
+            {
+                m_display_points.Clear();
                 return;
             }
         }
@@ -304,23 +352,19 @@ public class SceneConstructor : Singleton<SceneConstructor>
         // an estimation of the real surface
         m_table_surface.Set3Points(points[0] - calibrated_plane, points[1] - calibrated_plane, points[2] - calibrated_plane);
 
-
         m_table_marker_positions = new Vector3[3] { points[0] - calibrated_plane, points[1] - calibrated_plane, points[2] - calibrated_plane };
 
-        //// create a cube-wall for visualization
-        //GameObject personal_table = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        //personal_table.name = "Table";
-        //personal_table.layer = 7;
-        //personal_table.tag = "TABLE";
-        //personal_table.transform.position = (points[0] + points[1] + points[2] - 3 * calibrated_plane) / 3 + new Vector3(0, 0.005f, 0);
-        //personal_table.transform.localScale = new Vector3(2, 0.001f, 3f);
-        //personal_table.GetComponent<MeshRenderer>().receiveShadows = false;
-        //personal_table.GetComponent<MeshRenderer>().enabled = false;
+        Vector3[] display_points = new Vector3[m_display_points.Count];
+        cnt = 0;
+        foreach (KeyValuePair<Int32, Vector3> point in m_display_points)
+        {
+            display_points[cnt++] = point.Value;
+        }
 
+        surface_offset = (display_points[0].y + display_points[1].y + display_points[2].y + display_points[3].y) / 4;
+        calibrated_plane = new Vector3(0, surface_offset, 0);
 
-        //GameObject table_model = GameObject.Instantiate(Table_Model);
-        //table_model.layer = 8;
-        //table_model.transform.position = new Vector3(-0.36f, -0.02f, -0.76f);
+        m_display_marker_positions = new Vector3[4] { display_points[0] - calibrated_plane, display_points[1] - calibrated_plane, display_points[2] - calibrated_plane, display_points[3] - calibrated_plane };
 
         m_table_initialized = true;
     }

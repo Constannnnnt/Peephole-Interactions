@@ -4,6 +4,7 @@ using System.Collections;
 using System.Collections.Generic;
 using Unity.VisualScripting;
 using UnityEngine;
+using Newtonsoft.Json;
 
 public class InputManager : Singleton<InputManager>
 {
@@ -40,8 +41,12 @@ public class InputManager : Singleton<InputManager>
     [SerializeField]
     private GameObject m_OriginalRightControllerRay;
 
+    [SerializeField]
+    private InfoLogger m_PeepholeLogger;
+
     private bool isGrabbed = false;
     private bool isPressed = false;
+    private bool isPointed = false;
 
 
     // Start is called before the first frame update
@@ -60,25 +65,58 @@ public class InputManager : Singleton<InputManager>
             if (m_GrabHandedness == Handedness.Left)
             {
                 if (OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger) > 0f && !isPressed) {
-                    SelectionLogger._instance.OnLogEvent();
+
+                    m_PeepholeLogger.onDevicePressed();
+                    if (!isPointed)
+                    {
+                        Dictionary<string, string> data = new Dictionary<string, string>();
+                        data["event"] = "miss";
+                        AudioPlayer._instance.PlayNotificationSound("miss");
+                        string dataJson = JsonConvert.SerializeObject(data);
+                        string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
+                        Logger._instance.LogTargetEvents(input);
+                        StudyManager._instance.UpdateErrorTrialsinBlock();
+                    }
                     isPressed = true;
                 } else if (OVRInput.Get(OVRInput.Axis1D.PrimaryIndexTrigger) == 0f && isPressed)
                 {
+                    m_PeepholeLogger.onDeviceUnPressed();
                     isPressed = false;
                 }
             } else if (m_GrabHandedness == Handedness.Right)
             {
                 if (OVRInput.Get(OVRInput.Axis1D.SecondaryIndexTrigger) > 0f && !isPressed)
                 {
-                    SelectionLogger._instance.OnLogEvent();
+                    m_PeepholeLogger.onDevicePressed();
+                    if (!isPointed)
+                    {
+                        Dictionary<string, string> data = new Dictionary<string, string>();
+                        data["event"] = "miss";
+                        AudioPlayer._instance.PlayNotificationSound("miss");
+                        string dataJson = JsonConvert.SerializeObject(data);
+                        string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
+                        Logger._instance.LogTargetEvents(input);
+                        StudyManager._instance.UpdateErrorTrialsinBlock();
+                    }
                     isPressed = true;
                 }
                 else if (OVRInput.Get(OVRInput.Axis1D.SecondaryIndexTrigger) == 0f && isPressed)
                 {
+                    m_PeepholeLogger.onDeviceUnPressed();
                     isPressed = false;
                 }
             }
         }
+    }
+
+    public void EnablePointed()
+    {
+        isPointed = true;
+    }
+
+    public void DisablePointed()
+    {
+        isPointed = false;
     }
 
     public void ChangeControllerStatus(Handedness handedness, bool status)
@@ -112,12 +150,14 @@ public class InputManager : Singleton<InputManager>
                     if (controller.Handedness == Handedness.Left)
                     {
                         m_LeftControllerRay.SetActive(true);
+                        if (!m_PeepholeRay.enabled) m_PeepholeRay.enabled = true;
                         m_PeepholeRay.InjectSelector(m_LeftControllerRay.GetComponentInChildren<ControllerSelector>());
                         m_GrabHandedness = Handedness.Left;
                     }
                     else
                     {
                         m_RightControllerRay.SetActive(true);
+                        if (!m_PeepholeRay.enabled) m_PeepholeRay.enabled = true;
                         m_PeepholeRay.InjectSelector(m_RightControllerRay.GetComponentInChildren<ControllerSelector>());
                         m_GrabHandedness = Handedness.Right;
                     }
@@ -125,6 +165,9 @@ public class InputManager : Singleton<InputManager>
                     isGrabbed = true;
                 }
             }
+        } else
+        {
+            if (m_PeepholeRay.enabled) m_PeepholeRay.enabled = false;
         }
     }
 
@@ -134,10 +177,12 @@ public class InputManager : Singleton<InputManager>
         {
             if (m_GrabHandedness == Handedness.Left)
             {
+                m_PeepholeRay.enabled = false;
                 m_LeftControllerRay.SetActive(false);
             }
             else if (m_GrabHandedness == Handedness.Right)
             {
+                m_PeepholeRay.enabled = false;
                 m_RightControllerRay.SetActive(false);
             }
             m_GrabHandedness = Handedness.None;

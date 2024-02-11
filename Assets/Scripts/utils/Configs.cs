@@ -300,16 +300,18 @@ public static class Configs
     public static float TIME_TASK = 30f;
     public static float TIME_TASK_DESC = 10f;
 
-    public static float[] AMPLITUDEs = { 0.36f, 0.48f}; // {0.09f, 0.125f, 0.16f}; // {0.1f, 0.2f, 0.3f};
-    public static float[] WIDTHs = { 2f, 4f};// { 0.03f, 0.05f}; // { 0.04f, 0.08f, 0.12f};
-    public static float[] SIZEs = { 16f };
-    public static Dictionary<float, Tuple<float, float>> UNSORTED_IDs = AMPLITUDEs
-            .SelectMany(amplitude => WIDTHs, (amplitude, width) => new { Key = Mathf.Log(((amplitude * 100) / width + 1), 2), Value = new Tuple<float, float>(amplitude, width) })
-            .ToDictionary(pair => pair.Key, pair => pair.Value);
-    public static SortedDictionary<float, Tuple<float, float>> SORTED_IDs = new SortedDictionary<float, Tuple<float, float>>(UNSORTED_IDs);
+    public static float[] AMPLITUDEs = { 0.32f, 0.48f, 0.64f}; 
+    public static float[] WIDTHs = { 2f, 4f};
+    public static Dictionary<float, List<Tuple<float, float>>> UNSORTED_IDs = AMPLITUDEs
+                .SelectMany(amplitude => WIDTHs, (amplitude, width) => new { Key = Mathf.Log(((amplitude * 100) / width + 1), 2), Value = new Tuple<float, float>(amplitude, width) })
+                .GroupBy(pair => pair.Key)
+                .ToDictionary(group => group.Key, group => group.Select(pair => pair.Value).ToList());
+    public static SortedDictionary<float, List<Tuple<float, float>>> SORTED_IDs = new SortedDictionary<float, List<Tuple<float, float>>>(UNSORTED_IDs);
     public static List<float> IDs = new List<float>(SORTED_IDs.Keys);
+    public static List<Tuple<float, float>> SORTED_AWs = IDs.SelectMany(key => UNSORTED_IDs[key]).ToList();
     public static int[] TRAIL_ORDERs = Enumerable.Range(0, NUM_TRIALS).ToArray();
-
+    
+    public static float[] SIZEs = { 12f };
     public static int NUM_TOTAL_TRIALS = NUM_TRIALS * AMPLITUDEs.Length * WIDTHs.Length;
 
     public static void PrintArray<T>(T[] arr, string arr_lable)

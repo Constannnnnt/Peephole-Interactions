@@ -25,6 +25,13 @@ public class TaskHandler : MonoBehaviour
     private InputManager m_InputManager;
     [SerializeField]
     private Button m_NextTaskButton;
+    [SerializeField]
+    private Button m_NextBlockButton;
+
+    [SerializeField]
+    private GameObject m_CoupledDesc;
+    [SerializeField]
+    private GameObject m_DecoupledDesc;
 
     [SerializeField]
     private TouchTracker m_TouchTracker;
@@ -44,10 +51,22 @@ public class TaskHandler : MonoBehaviour
     {
         //if (m_ImageButton.gameObject.activeSelf) m_ImageButton.gameObject.SetActive(false);
         if (m_NextTaskButton.gameObject.activeSelf) m_NextTaskButton.gameObject.SetActive(false);
+        if (m_NextBlockButton.gameObject.activeSelf) m_NextBlockButton.gameObject.SetActive(false);
 
         m_Manipulation.text = StudyManager._instance.currentSelection.ToString();
         m_Blocks.text = Configs.NUM_BLOCKS.ToString();
         m_Trials.text = Configs.NUM_TOTAL_TRIALS.ToString();
+
+        if (StudyManager._instance.currentSelection == Configs.SELECTION.DECOUPLED)
+        {
+            if (m_CoupledDesc.gameObject.activeSelf) m_CoupledDesc.SetActive(false);
+            if (!m_DecoupledDesc.gameObject.activeSelf) m_DecoupledDesc.SetActive(true);
+        } 
+        else if (StudyManager._instance.currentSelection == Configs.SELECTION.COUPLED)
+        {
+            if (!m_CoupledDesc.gameObject.activeSelf) m_CoupledDesc.SetActive(true);
+            if (m_DecoupledDesc.gameObject.activeSelf) m_DecoupledDesc.SetActive(false);
+        }
 
         m_TaskButton.onClick.AddListener(StartExperiment);
         m_NextTaskButton.onClick.AddListener(Move2NextTask);

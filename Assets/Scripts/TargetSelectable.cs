@@ -1,3 +1,4 @@
+using Newtonsoft.Json;
 using System.Collections;
 using System.Collections.Generic;
 using System.ComponentModel.Design;
@@ -103,7 +104,12 @@ public class TargetSelectable : MonoBehaviour
 
     public void OnSelect()
     {
-        SelectionLogger._instance.OnLogSelection();
+        Dictionary<string, string> data = new Dictionary<string, string>();
+        data["event"] = "select";
+        AudioPlayer._instance.PlayNotificationSound("select");
+        string dataJson = JsonConvert.SerializeObject(data);
+        string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
+        Logger._instance.LogTargetEvents(input);
         StudyManager._instance.OnTrialUpdate(this);
     }
 
@@ -112,6 +118,12 @@ public class TargetSelectable : MonoBehaviour
     {
         if (this.gameObject.tag == "TARGETS")
         {
+            Dictionary<string, string> data = new Dictionary<string, string>();
+            data["event"] = "hover";
+            string dataJson = JsonConvert.SerializeObject(data);
+            string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
+            Logger._instance.LogTargetEvents(input);
+            InputManager._instance.EnablePointed();
             UpdateMaterial(m_UnSelectedHoverred);
             UpdateMaterialBuffer();
         }
@@ -126,6 +138,12 @@ public class TargetSelectable : MonoBehaviour
     {
         if (this.gameObject.tag == "TARGETS")
         {
+            Dictionary<string, string> data = new Dictionary<string, string>();
+            data["event"] = "unhover";
+            string dataJson = JsonConvert.SerializeObject(data);
+            string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
+            Logger._instance.LogTargetEvents(input);
+            InputManager._instance.DisablePointed();
             UpdateMaterial(m_UnSelectedUnHoverred);
             UpdateMaterialBuffer();
         }

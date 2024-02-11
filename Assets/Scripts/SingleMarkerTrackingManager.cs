@@ -23,6 +23,9 @@ public class SingleMarkerTrackingManager : MonoBehaviour
     private object m_marker_lock = new object();
     private Dictionary<int, Vector3> m_tracked_markers_position = new Dictionary<int, Vector3>();
 
+    [SerializeField]
+    private InfoLogger m_infoLogger;
+
 
     private Vector3 m_decouple_last_tracked_position;
     private GameObject m_visual_tracker;

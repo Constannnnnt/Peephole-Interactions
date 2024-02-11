@@ -28,6 +28,12 @@ public class TouchCollider : MonoBehaviour
         
     }
 
+    public void resetCollider()
+    {
+        m_isCollided = false;
+        m_currentTouchTarget = null;
+    }
+
     public bool GetCollidedStatus()
     {
         return m_isCollided;
@@ -79,7 +85,7 @@ public class TouchCollider : MonoBehaviour
                 m_handler.CurrentCalibrateStatus = CalibrationHandler.CalibrationStatus.TOUCH_START;
             }
 
-            print("Enter " + this.gameObject.name);
+            //print("Enter " + this.gameObject.name);
 
             if (c.gameObject.TryGetComponent<TargetSelectable>(out var tSelect))
             {

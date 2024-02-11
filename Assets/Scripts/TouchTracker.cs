@@ -6,9 +6,8 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using System.Linq;
-using System.Security.Cryptography;
 using TMPro;
-using static CalibrationHandler;
+using Newtonsoft.Json;
 
 public class TouchTracker : MonoBehaviour
 {
@@ -19,7 +18,7 @@ public class TouchTracker : MonoBehaviour
 
     public float MinCutOff = 0.01f;
     public float Beta = 0f;
-    public float TouchThreshold = 0.005f;
+    public float TouchThreshold = 0.01f;
     private OneEuroFilter<Vector3> m_filter;
 
     public Material HoverredMat;
@@ -30,11 +29,15 @@ public class TouchTracker : MonoBehaviour
     private GameObject m_tip_sphere;
     [SerializeField]
     private GameObject m_touch_cursor;
-    [SerializeField]
-    private Vector3 m_manual_offset = Vector3.zero;
 
     [SerializeField]
     private SingleMarkerTrackingManager m_TracikingMarker;
+
+    [SerializeField]
+    private InfoLogger m_fingerLogger;
+    private bool is_finger_moving = false;
+    [SerializeField]
+    private InfoLogger m_touchLogger;
 
     public CalibrationHandler calibrationHandler;
 
@@ -47,6 +50,7 @@ public class TouchTracker : MonoBehaviour
     private bool m_touchtracker_enabled;
 
     public bool TouchTrackEnabled { get { return m_touchtracker_enabled; } set { m_touchtracker_enabled = value; } }
+
 
     private void OnEnable()
     {
@@ -64,11 +68,12 @@ public class TouchTracker : MonoBehaviour
         {
             if (m_touchtracker_enabled)
             {
-                SelectionLogger._instance.OnLogEvent();
+                m_touchLogger.onTouchDown();
                 // Get the position of the relative sphere
                 bool isCollided = m_touch_cursor.GetComponent<TouchCollider>().GetCollidedStatus();
                 m_currentTouchTarget = m_touch_cursor.GetComponent<TouchCollider>().GetCurrentTouchTarget();
 
+                //print(isCollided + " " + m_currentTouchTarget);
                 if (isCollided && m_currentTouchTarget != null &&
                     ((calibrationHandler.enabled && calibrationHandler.CurrentCalibrateStatus == CalibrationHandler.CalibrationStatus.TOUCH_CALIBRATE_END) ||
                     StudyManager._instance.ExperimentStarted))
@@ -82,31 +87,60 @@ public class TouchTracker : MonoBehaviour
 
                     bool sided = SceneConstructor._instance.GetTouchTrackedPlane().GetSide(dst);
 
+                    //print(sided + " " + distance.ToString("F5"));
+
                     // at this point, make sure the accuracy of the plane is over 90%, which means 90% of collected points are within the same plane
                     // for a touch event raised by the sensor, if the point is below the plane, then, it must be a down touch
-                    if (!sided)
-                    {
-                        m_currentTouchTarget.GetComponent<TargetSelectable>().onSelectTrigger();
-                        if (touch_text.gameObject.activeSelf)
-                        {
-                            touch_text.text = "Down";
-                        }
-                    }
-                    else if (sided && distance < TouchThreshold)
-                    {
-                        m_currentTouchTarget.GetComponent<TargetSelectable>().onSelectTrigger();
-                        if (touch_text.gameObject.activeSelf)
-                        {
-                            touch_text.text = "Down";
-                        }
-                    }
-                    else if (sided && distance > TouchThreshold)
-                    {
-                        if (touch_text.gameObject.activeSelf)
-                        {
-                            touch_text.text = "Up";
-                        }
-                    }
+                    //if (!sided)
+                    //{
+                    //    m_currentTouchTarget.GetComponent<TargetSelectable>().onSelectTrigger();
+                    //    if (touch_text.gameObject.activeSelf)
+                    //    {
+                    //        touch_text.text = "Down";
+                    //    }
+                    //}
+                    //else if (sided && distance <= TouchThreshold)
+                    //{
+                    //    m_currentTouchTarget.GetComponent<TargetSelectable>().onSelectTrigger();
+                    //    if (touch_text.gameObject.activeSelf)
+                    //    {
+                    //        touch_text.text = "Down";
+                    //    }
+                    //} else
+                    //{
+                    //    Dictionary<string, string> data = new Dictionary<string, string>();
+                    //    data["event"] = "miss";
+                    //    string dataJson = JsonConvert.SerializeObject(data);
+                    //    string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
+                    //    Logger._instance.LogTargetEvents(input);
+                    //    StudyManager._instance.UpdateErrorTrialsinBlock();
+                    //}
+
+                    m_currentTouchTarget.GetComponent<TargetSelectable>().onSelectTrigger();
+
+                    m_touch_cursor.GetComponent<TouchCollider>().resetCollider();
+                    //if (touch_text.gameObject.activeSelf)
+                    //{
+                    //    touch_text.text = "Down";
+                    //}
+
+                    //else if (sided && distance > TouchThreshold)
+                    //{
+                    //    if (touch_text.gameObject.activeSelf)
+                    //    {
+                    //        touch_text.text = "Up";
+                    //    }
+                    //}
+                } 
+                else if (StudyManager._instance.ExperimentStarted)
+                {
+                    Dictionary<string, string> data = new Dictionary<string, string>();
+                    data["event"] = "miss";
+                    AudioPlayer._instance.PlayNotificationSound("miss");
+                    string dataJson = JsonConvert.SerializeObject(data);
+                    string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
+                    Logger._instance.LogTargetEvents(input);
+                    StudyManager._instance.UpdateErrorTrialsinBlock();
                 }
             }
         });
@@ -167,6 +201,20 @@ public class TouchTracker : MonoBehaviour
                         m_touch_cursor.transform.position = point + normal * 0.006f;
                         m_touch_cursor.transform.rotation = Quaternion.LookRotation(normal, Vector3.up);
                     }
+                }
+                if (!is_finger_moving)
+                {
+                    is_finger_moving = true;
+                    m_fingerLogger.onFingerMove();
+                    m_touchLogger.onFingerMove();
+                }
+            } else if (markers.Count == 0)
+            {
+                if (is_finger_moving)
+                {
+                    is_finger_moving = false;
+                    m_fingerLogger.onFingerStop();
+                    m_touchLogger.onFingerStop();
                 }
             }
         }

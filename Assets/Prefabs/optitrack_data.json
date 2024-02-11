@@ -3,84 +3,119 @@
         "type": "Rigid Body",
         "label": "Table",
         "id": "8392B20CF49E35731",
-        "position": "[ 0.07454639  0.01933192 -0.06296024]",
-        "rotation": "[ 1.06591549e-04 -7.03604134e-01 -6.55140845e-04 -7.10591923e-01]"
+        "position": "[ 0.07748796  0.0188615  -0.05780757]",
+        "rotation": "[-6.54183445e-05 -7.04818345e-01  1.09120805e-04 -7.09387859e-01]"
     },
     {
         "type": "Rigid Body Marker",
         "label": "Marker1",
         "id": "8392B20CF49E35731",
-        "position": "[ 0.00832493  0.01932208 -0.16403428]",
+        "position": "[ 0.01141251  0.01889314 -0.15831971]",
         "rotation": "[0. 0. 0. 0.]"
     },
     {
         "type": "Rigid Body Marker",
         "label": "Marker2",
         "id": "8392B20CF49E35731",
-        "position": "[ 0.2080104   0.01939882 -0.01138744]",
+        "position": "[ 0.01035257  0.01886794 -0.00820451]",
         "rotation": "[0. 0. 0. 0.]"
     },
     {
         "type": "Rigid Body Marker",
         "label": "Marker3",
         "id": "8392B20CF49E35731",
-        "position": "[ 0.00730376  0.01927493 -0.01345908]",
+        "position": "[ 0.21069886  0.01882335 -0.00689841]",
         "rotation": "[0. 0. 0. 0.]"
     },
     {
-        "type": "Marker",
-        "label": "Table:Marker1",
-        "id": "8392B20CF49E3573100000001",
-        "position": "[ 0.00856991  0.01932211 -0.16362239]",
+        "type": "Rigid Body",
+        "label": "Display",
+        "id": "8392B20CF49E35732",
+        "position": "[-0.81066035  0.01870238 -0.51586244]",
+        "rotation": "[ 3.40241611e-04  1.17950783e-04  1.51995526e-04 -1.00000000e+00]"
+    },
+    {
+        "type": "Rigid Body Marker",
+        "label": "Marker1",
+        "id": "8392B20CF49E35732",
+        "position": "[-0.37167203  0.0088201  -0.29052555]",
         "rotation": "[0. 0. 0. 0.]"
     },
     {
-        "type": "Marker",
-        "label": "Table:Marker2",
-        "id": "8392B20CF49E3573100000002",
-        "position": "[ 0.20775914  0.01939868 -0.01156848]",
+        "type": "Rigid Body Marker",
+        "label": "Marker2",
+        "id": "8392B20CF49E35732",
+        "position": "[-0.37949938  0.00685599 -0.7520596 ]",
         "rotation": "[0. 0. 0. 0.]"
     },
     {
-        "type": "Marker",
-        "label": "Table:Marker3",
-        "id": "8392B20CF49E3573100000003",
-        "position": "[ 0.00732177  0.01927499 -0.01366527]",
+        "type": "Rigid Body Marker",
+        "label": "Marker3",
+        "id": "8392B20CF49E35732",
+        "position": "[-1.24793634  0.02816674 -0.73998733]",
         "rotation": "[0. 0. 0. 0.]"
     },
     {
-        "type": "Marker",
-        "label": "Unlabeled:5000",
-        "id": "8392B20CF49E35701388",
-        "position": "[-0.76450638  0.01474135 -0.61111692]",
-        "rotation": "[0. 0. 0. 0.]"
-    },
-    {
-        "type": "Marker",
-        "label": "Unlabeled:5001",
-        "id": "8392B20CF49E35701389",
-        "position": "[-0.67310063  0.02835313 -0.64661573]",
-        "rotation": "[0. 0. 0. 0.]"
-    },
-    {
-        "type": "Marker",
-        "label": "Unlabeled:5002",
-        "id": "8392B20CF49E3570138A",
-        "position": "[-0.41873109  0.02923764 -0.44292821]",
+        "type": "Rigid Body Marker",
+        "label": "Marker4",
+        "id": "8392B20CF49E35732",
+        "position": "[-1.24353358  0.03096672 -0.28087735]",
         "rotation": "[0. 0. 0. 0.]"
     },
     {
         "type": "Marker",
         "label": "Unlabeled:5006",
         "id": "8392B20CF49E3570138E",
-        "position": "[ 0.32522592  0.34611469 -0.72754195]",
+        "position": "[ 0.20064454  1.16250999 -0.26034582]",
         "rotation": "[0. 0. 0. 0.]"
     },
     {
         "type": "Marker",
-        "label": "Unlabeled:5007",
-        "id": "8392B20CF49E3570138F",
-        "position": "[ 0.40480075  0.34305218 -0.89321847]",
+        "label": "Table:Marker1",
+        "id": "8392B20CF49E3573100000001",
+        "position": "[ 0.0114357   0.01889311 -0.15817162]",
+        "rotation": "[0. 0. 0. 0.]"
+    },
+    {
+        "type": "Marker",
+        "label": "Table:Marker2",
+        "id": "8392B20CF49E3573100000002",
+        "position": "[ 0.01033693  0.01886796 -0.00833216]",
+        "rotation": "[0. 0. 0. 0.]"
+    },
+    {
+        "type": "Marker",
+        "label": "Table:Marker3",
+        "id": "8392B20CF49E3573100000003",
+        "position": "[ 0.21069182  0.01882336 -0.00691639]",
+        "rotation": "[0. 0. 0. 0.]"
+    },
+    {
+        "type": "Marker",
+        "label": "Display:Marker1",
+        "id": "8392B20CF49E3573200000001",
+        "position": "[-0.37145962  0.00894017 -0.2907791 ]",
+        "rotation": "[0. 0. 0. 0.]"
+    },
+    {
+        "type": "Marker",
+        "label": "Display:Marker2",
+        "id": "8392B20CF49E3573200000002",
+        "position": "[-0.37937268  0.00672926 -0.75176584]",
+        "rotation": "[0. 0. 0. 0.]"
+    },
+    {
+        "type": "Marker",
+        "label": "Display:Marker3",
+        "id": "8392B20CF49E3573200000003",
+        "position": "[-1.24815404  0.02829072 -0.74007917]",
+        "rotation": "[0. 0. 0. 0.]"
+    },
+    {
+        "type": "Marker",
+        "label": "Display:Marker4",
+        "id": "8392B20CF49E3573200000004",
+        "position": "[-1.24364327  0.03085381 -0.28083044]",
         "rotation": "[0. 0. 0. 0.]"
     }
 ]

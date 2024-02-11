@@ -24,6 +24,8 @@ public class PeepholeWindowManager : MonoBehaviour
     private int kernelIndex;
     private bool m_init;
 
+    private InfoLogger m_infoLogger;
+
     private void Awake()
     {
         m_init = false;
@@ -41,6 +43,7 @@ public class PeepholeWindowManager : MonoBehaviour
         m_peepholeMesh = m_peepholeFilter.mesh;
         peepholeVertices = m_peepholeMesh.vertices;
         kernelIndex = m_intersecCS.FindKernel("CSMain");
+        m_infoLogger = GetComponent<InfoLogger>();
     }
 
     private void UpdatePeepholeVertex()
@@ -170,12 +173,13 @@ public class PeepholeWindowManager : MonoBehaviour
         TargetSelectable ts = m_targets[trialIdx].GetComponent<TargetSelectable>();
         MeshCollider mc = m_targets[trialIdx].GetComponent<MeshCollider>();
 
-        if (visiblePercent < 0.0001)
+        if (visiblePercent < 0.001f)
         {
             if (ts.SelectableStatus == TargetSelectable.SELECTABLESTATUS.SELECTABLE)
             {
                 ts.SelectableStatus = TargetSelectable.SELECTABLESTATUS.UNSELECTABLE;
                 mc.enabled = false;
+                m_infoLogger.onWindowHide(0.001f);
             }
         }
         else
@@ -185,6 +189,7 @@ public class PeepholeWindowManager : MonoBehaviour
                 mc.enabled = true;
                 ts.SelectableStatus = TargetSelectable.SELECTABLESTATUS.SELECTABLE;
             }
+            m_infoLogger.onWindowReveal(visiblePercent);
         }
     }
 

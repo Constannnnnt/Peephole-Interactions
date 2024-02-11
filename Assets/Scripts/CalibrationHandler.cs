@@ -463,9 +463,9 @@ public class CalibrationHandler : MonoBehaviour
 
                 StudyManager._instance.UpdateTransformationMatrix(matrix);
 
-                Vector3[] tableMarkerPositions = SceneConstructor._instance.GetTableMarkerPositions();
+                Vector3[] tableMarkerPositions = SceneConstructor._instance.GetDisplayMarkerPositions();
 
-                Vector3[] transformedMarkerPositions = new Vector3[3];
+                Vector3[] transformedMarkerPositions = new Vector3[4];
 
                 for (int i = 0; i < tableMarkerPositions.Length; i++)
                 {
@@ -473,7 +473,7 @@ public class CalibrationHandler : MonoBehaviour
                     transformedMarkerPositions[i] = tp;
                 }
 
-                SceneConstructor._instance.SetTransformedTablePositions(transformedMarkerPositions);
+                SceneConstructor._instance.SetTransformedDisplayPositions(transformedMarkerPositions);
 
 
 
@@ -484,11 +484,30 @@ public class CalibrationHandler : MonoBehaviour
                     Env.SetActive(true);
                 }
 
-                Vector3 transformed_center = (transformedMarkerPositions[0] + transformedMarkerPositions[1] + transformedMarkerPositions[2]) / 3.0f;
+                Vector3 transformed_center = (transformedMarkerPositions[0] + transformedMarkerPositions[1] + transformedMarkerPositions[2] + transformedMarkerPositions[3]) / 4.0f;
+
+                //GameObject gt = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                //gt.transform.position = transformed_center;
+                //gt.transform.localScale = Vector3.one * 0.01f;
+
+                //Vector3[] targets = new Vector3[4];
+
+                //targets[0] = transformed_center + SceneConstructor._instance.DisplayWidth / 2f * Vector3.left + SceneConstructor._instance.DisplayHeight / 2f * Vector3.forward;
+                //targets[1] = transformed_center + SceneConstructor._instance.DisplayWidth / 2f* Vector3.left + SceneConstructor._instance.DisplayHeight / 2f * Vector3.back;
+                //targets[2] = transformed_center + SceneConstructor._instance.DisplayWidth / 2f * Vector3.right + SceneConstructor._instance.DisplayHeight / 2f * Vector3.forward;
+                //targets[3] = transformed_center + SceneConstructor._instance.DisplayWidth / 2f * Vector3.right + SceneConstructor._instance.DisplayHeight / 2f * Vector3.back;
+
+                //for (int i = 0; i < 4; i++)
+                //{
+                //    GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                //    g.transform.position = targets[i];
+                //    g.transform.localScale = Vector3.one * 0.01f;
+                //}
 
                 //print("transformed points: " + transformed_center.ToString("F5"));
-
-                Env.transform.position = transformed_center + new Vector3(0.7f, -0.025f, -0.23f);
+                Env.transform.position = transformed_center + new Vector3(0f, -0.01f, 0.115f);
+                // some offsets for visual match
+                transformed_center += new Vector3(0, 0, 0.115f);
 
                 //print("Env transform: " + Env.transform.position.ToString("F5"));
                 m_touchtracker.HandleVisual(true);

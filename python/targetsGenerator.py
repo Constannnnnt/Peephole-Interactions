@@ -89,61 +89,69 @@ def main():
     Targets = {}
     Targets["Block"] = []
 
-    AMPLITUDEs = [0.36, 0.48]
+    AMPLITUDEs = [0.32, 0.48, 0.64]
     WIDTHs = [2, 4]
     SIZEs = [12]
     NUMTRIALs = 5
-    BLOCKs = 4
-    AREASize = 0.24
+    BLOCKs = 5
+    AREASize = 0.3
 
-    IDs = defaultdict(tuple)
+    IDs = defaultdict(list)
     for amplitude in AMPLITUDEs:
         for width in WIDTHs:
             key = math.log(((amplitude * 100) / width + 1), 2)
-            IDs[key] = (amplitude, width)
+            IDs[key].append((amplitude, width))
 
     Sorted_IDs = OrderedDict(sorted(IDs.items()))
 
     for i in range(BLOCKs):
         for k, v in Sorted_IDs.items():
-            amplitude = v[0]
-            width = v[1]
+            for t in v:
+                amplitude = t[0]
+                width = t[1]
 
-            block_info = {}
-            block_info["Index"] = i
-            block_info["ID"] = k
-            block_info["BlockInfo"] = {}
+                block_info = {}
+                block_info["Index"] = i
+                block_info["ID"] = k
+                block_info["BlockInfo"] = {}
 
-            block_info["BlockInfo"]["Width"] = width
-            block_info["BlockInfo"]["Amplitude"] = amplitude
-            block_info["BlockInfo"]["Positions"] = []
+                block_info["BlockInfo"]["Width"] = width
+                block_info["BlockInfo"]["Amplitude"] = amplitude
+                block_info["BlockInfo"]["Positions"] = []
 
-            positions = np.array([[0.0, 0.0]])
-            last_region = random.choice([0, 1])
-            # generate the initial position
-            last_position = generateRandomStartPosition(
-                last_region, amplitude, AREASize
-            )
-
-            for t in range(NUMTRIALs):
-                new_position = generateNewRandomPosition(
-                    positions, last_position, last_region, amplitude, AREASize, width
+                positions = np.array([[0.0, 0.0]])
+                last_region = random.choice([0, 1])
+                # generate the initial position
+                last_position = generateRandomStartPosition(
+                    last_region, amplitude, AREASize
                 )
 
-                distance = np.linalg.norm(new_position - np.array([0.0, 0.0]))
+                for n in range(NUMTRIALs):
+                    new_position = generateNewRandomPosition(
+                        positions,
+                        last_position,
+                        last_region,
+                        amplitude,
+                        AREASize,
+                        width,
+                    )
 
-                if np.isclose(distance, 0):
-                    print("No solution found for {} & {}".format(width, amplitude))
-                else:
-                    last_position = new_position
-                    last_region = 1 if last_region == 0 else 0
-                    positions = np.append(positions, [new_position], axis=0)
+                    distance = np.linalg.norm(new_position - np.array([0.0, 0.0]))
 
-            positions = np.delete(positions, 0, axis=0).tolist()  # remove the first one
+                    if np.isclose(distance, 0):
+                        print("No solution found for {} & {}".format(width, amplitude))
+                    else:
+                        last_position = new_position
+                        last_region = 1 if last_region == 0 else 0
+                        positions = np.append(positions, [new_position], axis=0)
 
-            block_info["BlockInfo"]["Positions"] = positions
+                positions = np.delete(
+                    positions, 0, axis=0
+                ).tolist()  # remove the first one
 
-            Targets["Block"].append(block_info)
+                block_info["BlockInfo"]["Positions"] = positions
+
+                Targets["Block"].append(block_info)
             # save these positions in a json
 
     saveTargets(Targets, JsonFile)
