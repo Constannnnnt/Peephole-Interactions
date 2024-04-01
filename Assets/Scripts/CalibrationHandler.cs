@@ -1,3 +1,5 @@
+// #define TOUCHTEST
+
 using MathNet.Numerics.LinearAlgebra;
 using Oculus.Interaction.PoseDetection;
 using System;
@@ -28,6 +30,7 @@ public class CalibrationHandler : MonoBehaviour
         TOUCH_CALIBRATE_END,
         END,
     }
+    private static readonly System.Collections.Concurrent.ConcurrentQueue<Action> RunOnMainThread = new System.Collections.Concurrent.ConcurrentQueue<Action>();
 
     [SerializeField]
     private GameObject m_Instruction;
@@ -57,8 +60,11 @@ public class CalibrationHandler : MonoBehaviour
     [SerializeField]
     private GameObject m_RightHandAnchor;
 
+    
     [SerializeField]
-    private GameObject m_visual_tracker;
+    private GameObject m_visual_marker; 
+    [SerializeField]
+    private GameObject m_visual_tip;
     [SerializeField]
     private GameObject m_visual_touch;
     [SerializeField]
@@ -66,6 +72,9 @@ public class CalibrationHandler : MonoBehaviour
     [SerializeField]
     private GameObject[] m_caliTargets = new GameObject[4];
     private bool m_move2Experiment = false;
+
+    [SerializeField]
+    private GameObject m_breakNotification;
 
     [SerializeField]
     private Material m_UnHoverMaterial;
@@ -84,7 +93,9 @@ public class CalibrationHandler : MonoBehaviour
     public bool NetworkCompensation = false;
 
     [SerializeField]
-    private SingleMarkerTrackingManager m_TracikingMarker;
+    private SingleMarkerTrackingManager m_TrackingMarker;
+    [SerializeField]
+    private FingerTipTrackingManager m_FingerTracking;
 
     private static System.Random rng = new System.Random();
 
@@ -97,20 +108,31 @@ public class CalibrationHandler : MonoBehaviour
 
     // we assume that we have 
     private float m_initialTouchThicknessThreshold = 0.5f;
-    private List<float> m_TouchThicknessArrs = new List<float>();
-    private List<Vector3> m_TouchThicknessMarkers = new List<Vector3>();
-    private bool m_TouchComputing;
-    private float m_TouchThicknessMean;
-    private float m_TouchThicknessStd;
+    //private List<Vector3> m_TouchCenterArrs = new List<Vector3>();
+    private List<Vector3> m_TouchMarkers = new List<Vector3>();
+    private List<Quaternion> m_TouchLocalUps = new List<Quaternion>();
+    private List<Vector3> m_TouchPoses = new List<Vector3>();
+    private List<Vector3> m_MarkerUp = new List<Vector3>();
+    //private List<float> m_TouchDistances = new List<float>();
+    private Vector3[] m_TouchCorners = new Vector3[4];
+    private bool m_CornerSet = false;
+    private bool m_TouchComputing = false;
+
     public GameObject Env;
     public TouchTracker m_touchtracker;
 
-    private Matrix<double> m_ComputedMatrix = Matrix<double>.Build.Dense(3, 4, 0.0f);
+    private Matrix<double> m_ComputedMatrix;
+
+    private Dictionary<string, float> calibrate_plane_dims = new Dictionary<string, float>();
+    private Dictionary<string, Vector3> calibrate_plane_dirs = new Dictionary<string, Vector3>();
 
     public int NumSamplePoints = 4;
 
-    private const string MatrixUrl = "http://localhost:5000/compute_transformation_matrix";
-    private const string TouchUrl = "http://localhost:5000/fit_plane";
+    private string MatrixUrl = Configs.URL + "compute_transformation_matrix";
+    private string PlaneUrl = Configs.URL + "fit_plane";
+    private string SphereUrl = Configs.URL + "model_sphere";
+    private string VectorUrl = Configs.URL + "compute_vector";
+
 
     private void Awake()
     {
@@ -121,7 +143,7 @@ public class CalibrationHandler : MonoBehaviour
     private void OnEnable()
     {
         if (m_Instruction.activeSelf) m_Instruction.SetActive(false);
-
+        
     }
 
     void Start()
@@ -152,7 +174,8 @@ public class CalibrationHandler : MonoBehaviour
         //m_visual_tracker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         //m_visual_tracker.name = "Visual Tracker";
         //m_visual_tracker.transform.localScale = Vector3.one * 0.01f;
-        if (m_visual_tracker.activeSelf) m_visual_tracker.SetActive(false);
+        if (m_visual_marker.activeSelf) m_visual_marker.SetActive(false);
+        if (m_visual_tip.activeSelf) m_visual_tip.SetActive(false);
 
         if (m_visual_touch.activeSelf) m_visual_touch.SetActive(false);
     }
@@ -247,18 +270,26 @@ public class CalibrationHandler : MonoBehaviour
         public List<List<double>> matrix;
     }
 
-
     // Update is called once per frame
     void Update()
     {
+        if (!RunOnMainThread.IsEmpty)
+        {
+            while (RunOnMainThread.TryDequeue(out var action))
+            {
+                action?.Invoke();
+            }
+        }
 
         if (m_CalibrateStatus == CalibrationStatus.START)
         {
-            var markers = m_TracikingMarker.GetTrackedSingleMarkers();
+            var markers = m_TrackingMarker.GetTrackedSingleMarkers();
+
             if (markers.Count != 1)
             {
                 return;
             }
+
             if (StudyManager._instance.ParticipantHandedness == Oculus.Interaction.Input.Handedness.Left)
             {
                 Vector3 v = markers.First().Value;
@@ -287,101 +318,227 @@ public class CalibrationHandler : MonoBehaviour
             }
         }
 
-
-        if (m_CalibrateStatus == CalibrationStatus.TRACK_COMPUTE_END || 
-            m_CalibrateStatus == CalibrationStatus.TOUCH_START || 
+        if (m_CalibrateStatus == CalibrationStatus.TOUCH_START ||
             m_CalibrateStatus == CalibrationStatus.TOUCH_CALIBRATE ||
-            m_CalibrateStatus == CalibrationStatus.TOUCH_CALIBRATE_END)
+            m_CalibrateStatus == CalibrationStatus.TOUCH_CALIBRATE_END ||
+            m_CalibrateStatus == CalibrationStatus.END)
         {
-            Matrix<double> m = StudyManager._instance.TransformationMatrix;
+            var transformation = m_FingerTracking.GetTransformation(); // m_TracikingMarker.GetTrackedSingleMarkers();
 
-            var markers = m_TracikingMarker.GetTrackedSingleMarkers();
-
-            if (markers.Count == 1)
+            if (transformation != null)
             {
-                Vector3 v = markers.First().Value;
-                Vector3 dst = ApplyTransformation(m, v);
+                Vector3 v = transformation.Item1;
+                Vector3 dst = ApplyTransformation(m_ComputedMatrix, v);
 
-                //if (m_filter.beta != Beta || m_filter.mincutoff != MinCutOff)
-                //{
-                //    m_filter.UpdateParams(1000, MinCutOff, Beta);
-                //}
+                m_visual_marker.transform.position = dst;
+                m_visual_marker.transform.rotation = transformation.Item2;
 
-                //Vector3 filtered_dst = m_filter.Filter(dst, (float)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                m_visual_tracker.transform.position = dst;
-
-                if (m_CalibrateStatus == CalibrationStatus.TOUCH_START)
+                if (m_CalibrateStatus == CalibrationStatus.TOUCH_CALIBRATE_END || m_CalibrateStatus == CalibrationStatus.END)
                 {
-                    // Calculate the closest point on the plane to the given point
-                    Vector3 closestPointOnPlane = SceneConstructor._instance.getTableSurface().ClosestPointOnPlane(dst);
 
-                    // Calculate the orthogonal distance after transformation
-                    float distance = Vector3.Distance(dst, closestPointOnPlane) - Env.transform.position.y;
+                    Vector3 tip = ApplyTransformationWQuat(StudyManager._instance.TouchMatrix, StudyManager._instance.TouchScale, dst, m_visual_marker.transform.rotation, m_visual_marker.transform.up);
 
-                    //print("Now distance is: " + distance);
+                    m_visual_tip.transform.position = tip;
 
-                    if (distance < m_initialTouchThicknessThreshold)
+                    if (m_visual_touch.activeSelf)
                     {
-                        m_TouchThicknessArrs.Add(distance);
-                        m_TouchThicknessMarkers.Add(dst);
-                        m_PointNum.text = m_TouchThicknessArrs.Count.ToString();
-                    }
+                        RaycastHit hit;
+#if TOUCHTEST
+                        var raycast = Physics.Raycast(m_visual_tip.transform.position, Vector3.down, out hit, Mathf.Infinity, LayerMask.GetMask("Surface"));
 
-                    if (m_TouchThicknessArrs.Count >= 300 && !m_TouchComputing)
-                    {
-                        m_TouchComputing = true;
-                        m_CalibrateStatus = CalibrationStatus.TOUCH_CALIBRATE;
-                        m_CalibrateText.text = "Computing";
-                        ComputeTouch();
-                    }
-                } else if (m_CalibrateStatus == CalibrationStatus.TOUCH_CALIBRATE_END)
-                {
-                    if (!m_move2Experiment)
-                    {
-                        m_move2Experiment = CheckCaliTargets();
 
-                        if (m_move2Experiment)
+                        if (m_CalibrateStatus == CalibrationStatus.END)
                         {
-                            m_CalibrateStatus = CalibrationStatus.END;
-                            OnProceedTask();
+                            raycast = Physics.Raycast(m_visual_tip.transform.position, Vector3.down, out hit, Mathf.Infinity, LayerMask.GetMask("Tablet"));
+                        }
+
+#else
+                        var raycast = Physics.Raycast(m_visual_tip.transform.position, Vector3.down, out hit, Mathf.Infinity, LayerMask.GetMask("Surface"));
+
+#endif
+                        if (hit.collider != null)
+                        {
+
+                            Vector3 point = hit.point;
+                            Vector3 normal = hit.normal;
+
+                            m_visual_touch.transform.position = point + normal * 0.0056f;
+                            m_visual_touch.transform.rotation = Quaternion.LookRotation(normal, Vector3.up);
+                        }
+                    }
+
+                    if (m_CalibrateStatus == CalibrationStatus.TOUCH_CALIBRATE_END)
+                    {
+                        if (!m_move2Experiment)
+                        {
+                            m_move2Experiment = CheckCaliTargets();
+
+#if TOUCHTEST
+                            if (m_move2Experiment)
+                            {
+                                m_CalibrateStatus = CalibrationStatus.END;
+                                OnProceedTouchTest();
+                            }
+#else
+                            if (m_move2Experiment)
+                            {
+                                m_CalibrateStatus = CalibrationStatus.END;
+                                OnProceedTask();
+                            }
+#endif
                         }
                     }
                 }
-
-
-                if (m_visual_touch.activeSelf) {
-                    RaycastHit hit;
-                    var raycast = Physics.Raycast(m_visual_tracker.transform.position, Vector3.down, out hit, Mathf.Infinity, LayerMask.GetMask("Surface"));
-
-                    if (hit.collider != null)
-                    {
-                        Vector3 point = hit.point;
-                        Vector3 normal = hit.normal;
-
-                        m_visual_touch.transform.position = point + normal * 0.006f;
-                        m_visual_touch.transform.rotation = Quaternion.LookRotation(normal, Vector3.up);
-                    }
-                }
-            }
-            else if (markers.Count > 1)
-            {
-                Vector3 v = m_TracikingMarker.GetSingleMarkerbySize(0);
-                Vector3 dst = ApplyTransformation(m, v);
-
-                //if (m_filter.beta != Beta || m_filter.mincutoff != MinCutOff)
-                //{
-                //    m_filter.UpdateParams(1000, MinCutOff, Beta);
-                //}
-
-                //Vector3 filtered_dst = m_filter.Filter(dst, (float)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                m_visual_tracker.transform.position = dst;
-            }
-            else
-            {
-                //Vector3 filtered_dst = m_filter.Filter(m_visual_tracker.transform.position, (float)DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
-                //m_visual_tracker.transform.position = filtered_dst;
             }
         }
+    }
+
+    public void SetTouchCorners(Vector3[] corners)
+    {
+        if (corners.Length != 4) return;
+
+        for (int i = 0; i < corners.Length; i ++)
+        {
+            m_TouchCorners[i] = corners[i];
+        }
+
+        float width1 = Vector3.Distance(m_TouchCorners[0], m_TouchCorners[1]);
+        float width2 = Vector3.Distance(m_TouchCorners[2], m_TouchCorners[3]);
+        float height1 = Vector3.Distance(m_TouchCorners[0], m_TouchCorners[2]);
+        float height2 = Vector3.Distance(m_TouchCorners[3], m_TouchCorners[1]);
+
+        Vector3 top_left_2_top_right = (m_TouchCorners[1] - m_TouchCorners[0]).normalized;
+        Vector3 bottom_left_2_bottom_right = (m_TouchCorners[3] - m_TouchCorners[2]).normalized;
+        Vector3 top_left_2_bottom_left = (m_TouchCorners[2] - m_TouchCorners[0]).normalized;
+        Vector3 top_right_2_bottom_right = (m_TouchCorners[3] - m_TouchCorners[1]).normalized;
+
+        if (calibrate_plane_dirs.ContainsKey("width1"))
+        {
+            calibrate_plane_dims["width1"] = width1;
+        }
+        else
+        {
+            calibrate_plane_dims.Add("width1", width1);
+        }
+
+        if (calibrate_plane_dirs.ContainsKey("width2"))
+        {
+            calibrate_plane_dims["width2"] = width2;
+        }
+        else
+        {
+            calibrate_plane_dims.Add("width2", width2);
+        }
+
+        if (calibrate_plane_dirs.ContainsKey("height1"))
+        {
+            calibrate_plane_dims["height1"] = height1;
+        }
+        else
+        {
+            calibrate_plane_dims.Add("height1", height1);
+        }
+
+        if (calibrate_plane_dirs.ContainsKey("height2"))
+        {
+            calibrate_plane_dims["height2"] = height2;
+        }
+        else
+        {
+            calibrate_plane_dims.Add("height2", height2);
+        }
+
+        if (calibrate_plane_dirs.ContainsKey("top_left_2_top_right"))
+        {
+            calibrate_plane_dirs["top_left_2_top_right"] = top_left_2_top_right;
+        }
+        else
+        {
+            calibrate_plane_dirs.Add("top_left_2_top_right", top_left_2_top_right);
+        }
+
+        if (calibrate_plane_dirs.ContainsKey("bottom_left_2_bottom_right"))
+        {
+            calibrate_plane_dirs["bottom_left_2_bottom_right"] = bottom_left_2_bottom_right;
+        }
+        else
+        {
+            calibrate_plane_dirs.Add("bottom_left_2_bottom_right", bottom_left_2_bottom_right);
+        }
+
+        if (calibrate_plane_dirs.ContainsKey("top_left_2_bottom_left"))
+        {
+            calibrate_plane_dirs["top_left_2_bottom_left"] = top_left_2_bottom_left;
+        }
+        else
+        {
+            calibrate_plane_dirs.Add("top_left_2_bottom_left", top_left_2_bottom_left);
+        }
+
+        if (calibrate_plane_dirs.ContainsKey("top_right_2_bottom_right"))
+        {
+            calibrate_plane_dirs["top_right_2_bottom_right"] = top_right_2_bottom_right;
+        }
+        else
+        {
+            calibrate_plane_dirs.Add("top_right_2_bottom_right", top_right_2_bottom_right);
+        }
+
+        m_CornerSet = true;
+
+        print("Corners Set");
+    }    
+
+    private Vector3 ConvertTouchto3D(int x, int y)
+    {
+        float x_pc = x / 2560.0f;
+        float y_pc = y / 1600.0f;
+
+        Vector3 pos1 = m_TouchCorners[0] + calibrate_plane_dirs["top_left_2_top_right"] * calibrate_plane_dims["width1"] * x_pc 
+                                         + calibrate_plane_dirs["top_left_2_bottom_left"] * calibrate_plane_dims["height1"] * y_pc;
+
+        Vector3 pos2 = m_TouchCorners[2] + calibrate_plane_dirs["bottom_left_2_bottom_right"] * calibrate_plane_dims["width2"] * x_pc 
+                                         - calibrate_plane_dirs["top_left_2_bottom_left"] * calibrate_plane_dims["height1"] * (1 - y_pc);
+
+        Vector3 pos3 = m_TouchCorners[1] - calibrate_plane_dirs["top_left_2_top_right"] * calibrate_plane_dims["width1"] * (1 - x_pc) 
+                                         + calibrate_plane_dirs["top_right_2_bottom_right"] * calibrate_plane_dims["height2"] * y_pc;
+        Vector3 pos4 = m_TouchCorners[3] - calibrate_plane_dirs["bottom_left_2_bottom_right"] * calibrate_plane_dims["width2"] * (1 - x_pc) 
+                                         - calibrate_plane_dirs["top_right_2_bottom_right"] * calibrate_plane_dims["height2"] * (1 - y_pc);
+
+        Vector3 ret = (pos1 + pos2 + pos3 + pos4) / 4;
+
+        return ret;
+    }
+
+    public void AddTouchCalibrationPoints(string eventType, int x, int y)
+    {
+
+        RunOnMainThread.Enqueue(() =>
+        {
+            if (eventType != "UP")
+            {
+                if (m_CalibrateStatus == CalibrationStatus.TOUCH_START && m_TouchMarkers.Count <= 500 && !m_TouchComputing && m_CornerSet)
+                {
+                    Vector3 touchPos = ConvertTouchto3D(x, y);
+                    Vector3 markerPos = m_visual_marker.transform.position;
+                    m_TouchMarkers.Add(markerPos);
+                    m_TouchLocalUps.Add(m_visual_marker.transform.rotation);
+                    m_TouchPoses.Add(touchPos);
+                    m_MarkerUp.Add(m_visual_marker.transform.up);
+                }
+
+                m_PointNum.text = m_TouchMarkers.Count.ToString();
+
+                if (m_TouchMarkers.Count >= 500 && !m_TouchComputing)
+                {
+                    m_TouchComputing = true;
+                    m_CalibrateStatus = CalibrationStatus.TOUCH_CALIBRATE;
+                    m_CalibrateText.text = "Computing";
+                    ComputeTouch();
+                }
+            }
+        });
+         
     }
 
     private bool CheckCaliTargets()
@@ -416,6 +573,19 @@ public class CalibrationHandler : MonoBehaviour
             if (!m_Task.activeSelf) m_Task.SetActive(true);
         }
 
+    }
+
+    private void OnProceedTouchTest()
+    {
+        if (m_CalibrateStatus == CalibrationStatus.END)
+        {
+            for (int i = 0; i < 4; i++)
+            {
+                m_caliTargets[i].SetActive(false);
+                Destroy(m_caliTargets[i]);
+                m_caliTargets[i] = null;
+            }
+        }
     }
 
     IEnumerator ComputeTransformationMatrix()
@@ -454,7 +624,7 @@ public class CalibrationHandler : MonoBehaviour
 
                 Matrix<double> matrix = Matrix<double>.Build.DenseOfRowArrays(matrixData.Select(row => row.ToArray()).ToArray());
 
-                m_Accuracy.text = accuracy.ToString("F3");
+                m_Accuracy.text = accuracy.ToString("F2");
 
                 if (m_MatrixSavedFirstTime)
                 {
@@ -462,6 +632,8 @@ public class CalibrationHandler : MonoBehaviour
                 }
 
                 StudyManager._instance.UpdateTransformationMatrix(matrix);
+
+                m_ComputedMatrix = matrix;
 
                 Vector3[] tableMarkerPositions = SceneConstructor._instance.GetDisplayMarkerPositions();
 
@@ -486,34 +658,20 @@ public class CalibrationHandler : MonoBehaviour
 
                 Vector3 transformed_center = (transformedMarkerPositions[0] + transformedMarkerPositions[1] + transformedMarkerPositions[2] + transformedMarkerPositions[3]) / 4.0f;
 
-                //GameObject gt = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                //gt.transform.position = transformed_center;
-                //gt.transform.localScale = Vector3.one * 0.01f;
-
-                //Vector3[] targets = new Vector3[4];
-
-                //targets[0] = transformed_center + SceneConstructor._instance.DisplayWidth / 2f * Vector3.left + SceneConstructor._instance.DisplayHeight / 2f * Vector3.forward;
-                //targets[1] = transformed_center + SceneConstructor._instance.DisplayWidth / 2f* Vector3.left + SceneConstructor._instance.DisplayHeight / 2f * Vector3.back;
-                //targets[2] = transformed_center + SceneConstructor._instance.DisplayWidth / 2f * Vector3.right + SceneConstructor._instance.DisplayHeight / 2f * Vector3.forward;
-                //targets[3] = transformed_center + SceneConstructor._instance.DisplayWidth / 2f * Vector3.right + SceneConstructor._instance.DisplayHeight / 2f * Vector3.back;
-
-                //for (int i = 0; i < 4; i++)
-                //{
-                //    GameObject g = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                //    g.transform.position = targets[i];
-                //    g.transform.localScale = Vector3.one * 0.01f;
-                //}
 
                 //print("transformed points: " + transformed_center.ToString("F5"));
-                Env.transform.position = transformed_center + new Vector3(0f, -0.01f, 0.115f);
+                Env.transform.position = transformed_center + new Vector3(0f, -0.01f, 0.125f);
+
+                m_breakNotification.transform.position = new Vector3(m_breakNotification.transform.position.x + 0.1f, transformed_center.y + 0.15f, m_breakNotification.transform.position.z); ;
+
                 // some offsets for visual match
-                transformed_center += new Vector3(0, 0, 0.115f);
+                transformed_center += new Vector3(0, 0, 0.125f);
 
                 //print("Env transform: " + Env.transform.position.ToString("F5"));
                 m_touchtracker.HandleVisual(true);
                 m_OptiTrackPoints.Clear();
                 m_OculusPoints.Clear();
-                m_visual_tracker.SetActive(true);
+                m_visual_marker.SetActive(true);
                 m_CalibrateStatus = CalibrationStatus.TRACK_COMPUTE_END;
                 m_CalibrateText.text = "Re-Calibration";
                 m_NextCalibrateButton.gameObject.SetActive(true);
@@ -532,11 +690,6 @@ public class CalibrationHandler : MonoBehaviour
         StartCoroutine(ComputeTransformationMatrix());
     }
 
-    private List<float> RemoveOutliers(List<float> touchthickness, float lowerBound, float Upperbound)
-    {
-        return touchthickness.Where(value => value >= lowerBound && value <= Upperbound).ToList();
-    }
-
     IEnumerator ComputeTouchPlane()
     {
         Dictionary<string, List<string>> dataDict = new Dictionary<string, List<string>>();
@@ -544,11 +697,11 @@ public class CalibrationHandler : MonoBehaviour
 
         //var t = EstimateAffineTransformationRANSAC(testSrc.ToList(), dstSrc.ToList());
 
-        dataDict["src"] = m_TouchThicknessMarkers.Select(x => x.ToString("F12")).ToList();
+        dataDict["src"] = m_TouchMarkers.Select(x => x.ToString("F12")).ToList();
 
         string jsonData = JsonConvert.SerializeObject(dataDict);
 
-        using (UnityWebRequest request = UnityWebRequest.PostWwwForm(TouchUrl, jsonData))
+        using (UnityWebRequest request = UnityWebRequest.PostWwwForm(PlaneUrl, jsonData))
         {
             byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(jsonData);
             request.uploadHandler = (UploadHandler)new UploadHandlerRaw(bodyRaw);
@@ -580,8 +733,195 @@ public class CalibrationHandler : MonoBehaviour
 
                 SceneConstructor._instance.SetTouchTrackedPlane(normal, center);
 
-                m_TouchThicknessArrs.Clear();
-                m_TouchThicknessMarkers.Clear();
+                Plane p = SceneConstructor._instance.GetTouchTrackedPlane();
+
+                // suppose we have a well-calibrated plane, then we can get the distance from the four markers on the table
+                // to estimate an initial radius
+                if (accuracy > 0.99f)
+                {
+                    Vector3[] points = SceneConstructor._instance.GetTransformedDisplayPositions();
+
+                    float r = 0;
+
+                    foreach (var point in points)
+                    {
+                        float dp = Mathf.Abs(p.GetDistanceToPoint(point));
+                        r += dp;
+                    }
+
+                    r /= 4f;
+                    m_visual_tip.transform.localPosition = Vector3.down * r;
+                    m_visual_tip.transform.parent = m_visual_marker.transform;
+                }
+
+              
+
+
+                m_TouchLocalUps.Clear();
+                m_TouchMarkers.Clear();
+                m_CalibrateStatus = CalibrationStatus.TOUCH_CALIBRATE_END;
+                m_CalibrateText.text = "Re-Calibration";
+
+            }
+            else
+            {
+                Debug.LogError("Error: " + request.error);
+            }
+        }
+    }
+
+    IEnumerator ComputeModelSphere()
+    {
+        Dictionary<string, List<string>> dataDict = new Dictionary<string, List<string>>();
+
+        //var t = EstimateAffineTransformationRANSAC(testSrc.ToList(), dstSrc.ToList());
+        dataDict["src"] = m_TouchMarkers.Select(x => x.ToString("F12")).ToList();
+        dataDict["dir"] = m_TouchLocalUps.Select(x => x.ToString("F12")).ToList();
+        //dataDict["center"] = m_TouchCenterArrs.Select(x => x.ToString("F12")).ToList();
+        //dataDict["radius"] = m_TouchDistances.Select(x => x.ToString("F12")).ToList();
+
+        string jsonData = JsonConvert.SerializeObject(dataDict);
+
+        using (UnityWebRequest request = UnityWebRequest.PostWwwForm(SphereUrl, jsonData))
+        {
+            byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(jsonData);
+            request.uploadHandler = (UploadHandler)new UploadHandlerRaw(bodyRaw);
+            request.downloadHandler = (DownloadHandler)new DownloadHandlerBuffer();
+            request.SetRequestHeader("Content-Type", "application/json");
+
+            yield return request.SendWebRequest();
+
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                // Parse the response from the server
+                string result = request.downloadHandler.text;
+                // Convert the JSON string to a C# object using JsonUtility
+                var data = JsonConvert.DeserializeObject<Dictionary<string, List<List<double>>>>(result);
+
+                List<double> parametersList = data["params"][0];
+
+                //Vector3 normal = new Vector3((float)normalList[0], (float)normalList[1], (float)normalList[2]);
+
+                Vector3 center = new Vector3((float)parametersList[0], (float)parametersList[1], (float)parametersList[2]);
+                float r = (float) parametersList[3];
+
+                m_touchtracker.TouchCalibrateParams = center;
+                m_touchtracker.TouchRadius = r;
+
+                print(center + " " + r);
+
+                //GameObject plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
+                //plane.transform.position = center;
+                //Quaternion rotation = Quaternion.FromToRotation(Vector3.up, normal);
+                //plane.transform.rotation = rotation;
+
+                if (data["converage"][0][0] == 1)
+                {
+                    m_touchtracker.m_TouchCalibrated = true;
+                    double accuracy = data["fun"][0][0];
+
+                    m_Accuracy.text = accuracy.ToString("F3");
+
+                    //m_visual_tip.transform.parent = m_visual_tracker.transform;
+
+                    ////GameObject t = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                    ////t.transform.localScale = Vector3.one * 0.01f;
+                    ////t.transform.parent = m_visual_tracker.transform;
+
+                    //Vector3 dir = (center - m_visual_tracker.transform.position).normalized;
+                    //m_visual_tip.transform.position = m_visual_tracker.transform.position + r * 0.8f * dir;
+
+                }
+                else
+                {
+                    m_Accuracy.text = "Fail";
+                }
+
+
+                //SceneConstructor._instance.SetTouchTrackedPlane(normal, center);
+
+                //m_TouchCenterArrs.Clear();
+                m_TouchLocalUps.Clear();
+                m_TouchMarkers.Clear();
+                //m_TouchDistances.Clear();
+                m_CalibrateStatus = CalibrationStatus.TOUCH_CALIBRATE_END;
+                m_CalibrateText.text = "Re-Calibration";
+
+            }
+            else
+            {
+                Debug.LogError("Error: " + request.error);
+            }
+        }
+    }
+
+    private IEnumerator ComputeLocalVector()
+    {
+        Dictionary<string, List<string>> dataDict = new Dictionary<string, List<string>>();
+
+        dataDict["src"] = m_TouchMarkers.Select(x => x.ToString("F12")).ToList();
+        dataDict["dir"] = m_TouchLocalUps.Select(x => x.ToString("F12")).ToList();
+        dataDict["touch"] = m_TouchPoses.Select(x => x.ToString("F12")).ToList();
+        dataDict["normal"] = m_MarkerUp.Select(x => x.ToString("F12")).ToList();
+
+        string jsonData = JsonConvert.SerializeObject(dataDict);
+
+        using (UnityWebRequest request = UnityWebRequest.PostWwwForm(VectorUrl, jsonData))
+        {
+            byte[] bodyRaw = System.Text.Encoding.UTF8.GetBytes(jsonData);
+            request.uploadHandler = (UploadHandler)new UploadHandlerRaw(bodyRaw);
+            request.downloadHandler = (DownloadHandler)new DownloadHandlerBuffer();
+            request.SetRequestHeader("Content-Type", "application/json");
+
+            yield return request.SendWebRequest();
+
+            if (request.result == UnityWebRequest.Result.Success)
+            {
+                // Parse the response from the server
+                string result = request.downloadHandler.text;
+                // Convert the JSON string to a C# object using JsonUtility
+                var data = JsonConvert.DeserializeObject<Dictionary<string, List<List<double>>>>(result);
+
+                List<double> V = data["matrix"][0];
+                double S = data["scale"][0][0];
+
+                StudyManager._instance.UpdateTouchTransformationMatrix(V);
+                StudyManager._instance.UpdateTouchScale(S);
+
+                PenManager._instance.HideCalibrationSurface();
+
+                Vector3[] targets = new Vector3[4];
+
+                Vector3 candidateCenters = StudyManager._instance.AnchorCenter;
+
+                targets[0] = candidateCenters + 0.1f * Vector3.left;
+                targets[1] = candidateCenters + 0.1f * Vector3.right;
+                targets[2] = candidateCenters + 0.1f * Vector3.forward;
+                targets[3] = candidateCenters + 0.1f * Vector3.back;
+
+                for (int i = 0; i < 4; i++)
+                {
+                    m_caliTargets[i] = Instantiate(m_targetCircle);
+                    m_caliTargets[i].GetComponent<MeshRenderer>().material = m_UnHoverMaterial;
+                    m_caliTargets[i].name = "CalibrateTarget" + i;
+                    m_caliTargets[i].tag = "CALITARGETS";
+                    m_caliTargets[i].GetComponent<TargetSelectable>().SelectableStatus = TargetSelectable.SELECTABLESTATUS.SELECTABLE;
+                    m_caliTargets[i].transform.position = targets[i];
+                    m_caliTargets[i].transform.localScale = Vector3.one * 4;
+                }
+
+                double accuracy = data["fun"][0][0];
+
+                m_Accuracy.text = accuracy.ToString("F2");
+
+                m_visual_marker.GetComponent<MeshRenderer>().enabled = false;
+
+                //m_TouchCenterArrs.Clear();
+                m_TouchLocalUps.Clear();
+                m_TouchMarkers.Clear();
+                m_TouchPoses.Clear();
+                m_MarkerUp.Clear();
+ 
                 m_CalibrateStatus = CalibrationStatus.TOUCH_CALIBRATE_END;
                 m_CalibrateText.text = "Re-Calibration";
 
@@ -593,11 +933,13 @@ public class CalibrationHandler : MonoBehaviour
             }
         }
     }
+
     private void ComputeTouch()
     {
-        StartCoroutine(ComputeTouchPlane());   
+        // StartCoroutine(ComputeTouchPlane());
+        // StartCoroutine(ComputeModelSphere());
+        StartCoroutine(ComputeLocalVector());
     }
-
 
     private void OnCalibrationHeadset()
     {
@@ -611,14 +953,17 @@ public class CalibrationHandler : MonoBehaviour
 
         } else if (m_CalibrateStatus == CalibrationStatus.TRACK_COMPUTE_END)
         {
-            m_visual_tracker.SetActive(false);
+            m_visual_marker.SetActive(false);
             m_CalibrateStatus = CalibrationStatus.START;
             m_CalibrateText.text = "Collecting Points";
             m_NextCalibrateButton.gameObject.SetActive(false);
         } else if (m_CalibrateStatus == CalibrationStatus.TOUCH_CALIBRATE_END)
         {
-            m_CalibrateStatus = CalibrationStatus.TOUCH_START;
-            m_CalibrateText.text = "Calibrate Touch";
+            m_CalibrateStatus = CalibrationStatus.TRACK_COMPUTE_END;
+            m_touchtracker.m_TouchCalibrated = false;
+            //m_visual_tip.transform.parent = m_touchtracker.gameObject.transform;
+            m_CalibrateText.text = "Calibrating Touch";
+            PenManager._instance.ReCalibrate();
         }
     }
 
@@ -630,16 +975,10 @@ public class CalibrationHandler : MonoBehaviour
         m_CalibrateText.text = "Calibrate Touch";
 
         m_NextCalibrateButton.gameObject.SetActive(false);
-        // m_CalibrationHeadsetButton.gameObject.SetActive(false);
-        // now we need to approximate touch
-        // 1. need to create a touch object
-        // 1.5 may need to estimate the position of the touch, either by interpolation or other approaches
-        // 2. control the touch object based on the position
-        // 3. save the interpolation values
 
         if (!m_visual_touch.activeSelf) m_visual_touch.SetActive(true);
 
-        // This is top enough
+
         Vector3 shootPoint = Env.transform.position - new Vector3(0, 0, 0.1f) + Vector3.up * 3f;
 
         RaycastHit hit;
@@ -650,66 +989,15 @@ public class CalibrationHandler : MonoBehaviour
             Vector3 point = hit.point;
             Vector3 normal = hit.normal;
 
-            Vector3 candidateCenters = point + normal * 0.005f;
+            Vector3 candidateCenters = point + normal * 0.0055f;
 
             StudyManager._instance.UpdateAnchorCenter(candidateCenters);
 
-            Vector3[] targets = new Vector3[4];
-
-            targets[0] = candidateCenters + 0.1f * Vector3.left;
-            targets[1] = candidateCenters + 0.1f * Vector3.right;
-            targets[2] = candidateCenters + 0.1f * Vector3.forward;
-            targets[3] = candidateCenters + 0.1f * Vector3.back;
-
-            for (int i = 0; i < 4; i ++)
-            {
-                m_caliTargets[i] = Instantiate(m_targetCircle);
-                m_caliTargets[i].GetComponent<MeshRenderer>().material = m_UnHoverMaterial;
-                m_caliTargets[i].name = "CalibrateTarget" + i;
-                m_caliTargets[i].tag = "CALITARGETS";
-                m_caliTargets[i].GetComponent<TargetSelectable>().SelectableStatus = TargetSelectable.SELECTABLESTATUS.SELECTABLE;
-                m_caliTargets[i].transform.position = targets[i];
-                m_caliTargets[i].transform.localScale = Vector3.one * 4;
-            }
-
         }
 
+        m_CalibrateStatus = CalibrationStatus.TOUCH_START;
+
     }
-
-    //public (List<Vector3> normalizedPoints, Matrix<double> T) Normalize(List<Vector3> points)
-    //{
-    //    Vector3 centroid = Vector3.zero;
-    //    foreach (var point in points)
-    //    {
-    //        centroid += point;
-    //    }
-    //    centroid /= points.Count;
-
-    //    float scale = 0;
-    //    foreach (var point in points)
-    //    {
-    //        scale += (point - centroid).magnitude;
-    //    }
-    //    scale = Mathf.Sqrt(2) / (scale / points.Count);
-
-    //    var T = Matrix<double>.Build.Dense(4, 4);
-    //    T[0, 0] = scale;
-    //    T[1, 1] = scale;
-    //    T[2, 2] = scale;
-    //    T[0, 3] = -scale * centroid.x;
-    //    T[1, 3] = -scale * centroid.y;
-    //    T[2, 3] = -scale * centroid.z;
-    //    T[3, 3] = 1;
-
-    //    var normalizedPoints = new List<Vector3>();
-    //    foreach (var point in points)
-    //    {
-    //        var normalizedPoint = T * ToHomogeneous(point);
-    //        normalizedPoints.Add(FromHomogeneous(normalizedPoint));
-    //    }
-
-    //    return (normalizedPoints, T);
-    //}
 
     public (List<Vector3> normalizedPoints, Matrix<double> T) Normalize(List<Vector3> points)
     {
@@ -753,223 +1041,6 @@ public class CalibrationHandler : MonoBehaviour
         return FromHomogeneous(transformedPoint);
     }
 
-    public Vector3 EstimateTranslation(List<Vector3> sourcePoints, List<Vector3> targetPoints)
-    {
-        // Check that the lists have the same length
-        if (sourcePoints.Count != targetPoints.Count)
-        {
-            throw new ArgumentException("The lists must have the same length.");
-        }
-
-        // Calculate the translation vector as the average difference between corresponding points
-        Vector3 translation = new Vector3();
-        for (int i = 0; i < sourcePoints.Count; i++)
-        {
-            translation += targetPoints[i] - sourcePoints[i];
-        }
-        translation /= sourcePoints.Count;
-
-        return translation;
-    }
-
-    private Matrix<double> EstimateAffineTransformationRANSAC(List<Vector3> sourcePoints, List<Vector3> targetPoints)
-    {
-        // Normalize the points and get the normalization transformations
-        (List<Vector3> normalizedSourcePoints, Matrix<double> T_source) = Normalize(sourcePoints);
-        (List<Vector3> normalizedTargetPoints, Matrix<double> T_target) = Normalize(targetPoints);
-
-        // RANSAC parameters
-        int numIterations = 2000; // Adjust as needed
-        float threshold = 0.1f;   // Adjust as needed
-
-        // Initialize the best transformation matrix and its inliers count
-        Matrix<double> bestTransformationMatrix = null;
-        int bestInliersCount = 0;
-
-        for (int iteration = 0; iteration < numIterations; iteration++)
-        {
-            // Randomly sample a minimal subset of points
-            var randomIndices = GetRandomIndicesSimple(normalizedSourcePoints.Count, NumSamplePoints);
-            var sampledSourcePoints = randomIndices.Select(i => normalizedSourcePoints[i]).ToList();
-            var sampledTargetPoints = randomIndices.Select(i => normalizedTargetPoints[i]).ToList();
-
-            // Calculate the transformation matrix using the sampled points
-            Matrix<double> currentTransformationMatrix = CalculateAffineTransformationMatrix(sampledSourcePoints, sampledTargetPoints);
-
-            // Count inliers using the current transformation matrix
-            int inliersCount = CountInliers(currentTransformationMatrix, normalizedSourcePoints, normalizedTargetPoints, threshold);
-
-            // Update the best transformation matrix if the current one has more inliers
-            if (inliersCount > bestInliersCount)
-            {
-                print(inliersCount);
-                bestInliersCount = inliersCount;
-                bestTransformationMatrix = currentTransformationMatrix;
-            }
-        }
-
-        print(bestTransformationMatrix);
-
-        // Compute the transformation that can be applied to the original points
-        Matrix<double> finalTransformationMatrix = T_target.Inverse() * bestTransformationMatrix * T_source;
-
-        //return finalTransformationMatrix;
-        return finalTransformationMatrix;
-    }
-
-    private List<int> GetRandomIndices(int maxIndex, int count)
-    {
-        var indices = new List<int>(maxIndex);
-        for (int i = 0; i < maxIndex; i++)
-        {
-            indices.Add(i);
-        }
-
-        // Fisher-Yates shuffle
-        int n = indices.Count;
-        while (n > 1)
-        {
-            n--;
-            int k = rng.Next(n + 1);
-            int value = indices[k];
-            indices[k] = indices[n];
-            indices[n] = value;
-        }
-
-        // Take the first 'count' indices
-        return indices.GetRange(0, count);
-    }
-
-    private List<int> GetRandomIndicesSimple(int maxIndex, int count)
-    {
-        List<int> indices = new List<int>();
-
-        if (count > maxIndex) count = maxIndex;
-
-        for (int i = 0; i < count; i++)
-        {
-            int randomNumber = rng.Next(maxIndex);
-            indices.Add(randomNumber);
-        }
-
-        return indices;
-    }
-
-    private Matrix<double> CalculateAffineTransformationMatrix(List<Vector3> sourcePoints, List<Vector3> targetPoints)
-    {
-        // Construct the matrices A and B for the system of linear equations Ax = B
-        Matrix<double> A = BuildMatrixA(sourcePoints);
-        Matrix<double> B = BuildMatrixB(targetPoints);
-
-        // Solve for the transformation matrix using the least squares method
-        // Matrix<double> transformationMatrix = A.QR().Solve(B);
-        Matrix<double> transformationMatrix = A.PseudoInverse() * B;
-
-        // Solve for the transformation matrix using the SVD
-        //var svd = A.Svd();
-        //Matrix<double> transformationMatrix = svd.U * svd.W.Inverse() * svd.VT * B;
-
-        // Assuming the solution matrix is 12x1, manually reshape it to a 3x4 matrix
-        // Convert the 3x4 matrix to a 4x4 matrix by adding an extra row
-        transformationMatrix = ReshapeTo3x4(transformationMatrix);
-
-        transformationMatrix = ConvertTo4x4(transformationMatrix);
-
-        return transformationMatrix;
-    }
-
-    private Matrix<double> ConvertTo4x4(Matrix<double> matrix3x4)
-    {
-        var matrix4x4 = Matrix<double>.Build.Dense(4, 4);
-        matrix4x4.SetSubMatrix(0, 0, matrix3x4);
-        matrix4x4[3, 3] = 1;
-        return matrix4x4;
-    }
-
-
-    private Matrix<double> ReshapeTo3x4(Matrix<double> matrix)
-    {
-        if (matrix.RowCount * matrix.ColumnCount != 12)
-        {
-            // Handle incorrect dimensions, or throw an exception
-            throw new ArgumentException("Invalid matrix dimensions for reshaping to 4x4.");
-        }
-
-        // Manually construct a 3x4 matrix
-        return Matrix<double>.Build.DenseOfRowMajor(3, 4, matrix.ToRowMajorArray());
-    }
-
-
-    private Matrix<double> BuildMatrixB(List<Vector3> points)
-    {
-        int numRows = points.Count * NumSamplePoints;
-        int numCols = 1;
-
-        Matrix<double> B = Matrix<double>.Build.Dense(numRows, numCols, 0.0f);
-
-        for (int i = 0; i < points.Count; i++)
-        {
-            int row = i * NumSamplePoints;
-
-            B[row, 0] = points[i].x;
-            B[row + 1, 0] = points[i].y;
-            B[row + 2, 0] = points[i].z;
-        }
-
-        return B;
-    }
-
-    private Matrix<double> BuildMatrixA(List<Vector3> points)
-    {
-        int numRows = points.Count * NumSamplePoints;
-        int numCols = 12;
-
-        Matrix<double> A = Matrix<double>.Build.Dense(numRows, numCols, 0.0f);
-
-        for (int i = 0; i < points.Count; i++)
-        {
-            int row = i * NumSamplePoints;
-
-            A[row, 0] = points[i].x;
-            A[row, 1] = points[i].y;
-            A[row, 2] = points[i].z;
-            A[row, 3] = 1.0f;
-
-            A[row + 1, 4] = points[i].x;
-            A[row + 1, 5] = points[i].y;
-            A[row + 1, 6] = points[i].z;
-            A[row + 1, 7] = 1.0f;
-
-            A[row + 2, 8] = points[i].x;
-            A[row + 2, 9] = points[i].y;
-            A[row + 2, 10] = points[i].z;
-            A[row + 2, 11] = 1.0f;
-        }
-
-        return A;
-    }
-
-    private int CountInliers(Matrix<double> transformationMatrix, List<Vector3> sourcePoints, List<Vector3> targetPoints, double threshold)
-    {
-        int inliersCount = 0;
-
-        for (int i = 0; i < sourcePoints.Count; i++)
-        {
-            // Transform source point using the estimated transformation matrix
-            var transformedPoint = ApplyTransformation(transformationMatrix, sourcePoints[i]);
-
-            // Check if the transformed point is close enough to the target point
-            double distance = Vector3.Distance(targetPoints[i], transformedPoint);
-
-            if (distance < threshold)
-            {
-                inliersCount++;
-            }
-        }
-
-        return inliersCount;
-    }
-
     private Vector3 ApplyTransformation(Matrix<double> transformationMatrix, Vector3 point)
     {
         // Augment the point with 1.0 and multiply by the transformation matrix
@@ -977,6 +1048,43 @@ public class CalibrationHandler : MonoBehaviour
         Vector<double> transformedPoint = transformationMatrix.Multiply(augmentedPoint);
         // Extract the transformed point without the augmentation
         return new Vector3((float)transformedPoint[0], (float)transformedPoint[1], (float)transformedPoint[2]);
+    }
+
+    private Matrix<double> CreateRotationMatrix(Quaternion quat)
+    {
+        float w = quat.w;
+        float x = quat.x;
+        float y = quat.y;
+        float z = quat.z;
+
+        double xx = (double) x * x;
+        double yy = (double) y * y;
+        double zz = (double) z * z;
+        double xy = (double) x * y;
+        double xz = (double) x * z;
+        double xw = (double) x * w;
+        double yz = (double) y * z;
+        double yw = (double) y * w;
+        double zw = (double) z * w;
+
+        return Matrix<double>.Build.DenseOfArray(new double[,]
+        {
+            {1 - 2 * (yy + zz), 2 * (xy - zw), 2 * (xz + yw)},
+            {2 * (xy + zw), 1 - 2 * (xx + zz), 2 * (yz - xw)},
+            {2 * (xz - yw), 2 * (yz + xw), 1 - 2 * (xx + yy)},
+        });
+    }
+
+    private Vector3 ApplyTransformationWQuat(Matrix<double> V, double S, Vector3 point, Quaternion quat, Vector3 up)
+    {
+
+        Matrix<double> rotationMatrix = CreateRotationMatrix(quat);
+        double[] Up = new double[3] { up.x, up.y, up.z };
+        Vector<double> rotatedUp = S * V.Multiply(Vector<double>.Build.DenseOfArray(Up));
+        Vector<double> result = rotationMatrix.Multiply(rotatedUp);
+
+
+        return new Vector3((float)result[0], (float)result[1], (float)result[2]) + point;
     }
 
 }

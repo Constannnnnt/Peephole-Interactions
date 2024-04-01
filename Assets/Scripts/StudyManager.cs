@@ -14,6 +14,7 @@ using Oculus.Interaction.Input;
 using MathNet.Numerics.LinearAlgebra;
 using Newtonsoft.Json;
 using UnityEngine.UI;
+using Newtonsoft.Json.Linq;
 
 public class StudyManager : Singleton<StudyManager>
 {
@@ -35,11 +36,15 @@ public class StudyManager : Singleton<StudyManager>
         };
 
     private Matrix<double> m_transformationMatrix;
+    private Matrix<double> m_touchMatrix;
+    private double m_touchScale;
 
     public Matrix<double> TransformationMatrix { get { return m_transformationMatrix; } }
+    public Matrix<double> TouchMatrix { get { return m_touchMatrix; } }
+    public double TouchScale { get { return m_touchScale; } }
 
     public float m_TouchThicknessMean;
-    public float m_TouchThicknessStd; 
+    public float m_TouchThicknessStd;
 
     [SerializeField]
     private TextMeshPro _timer;
@@ -72,8 +77,13 @@ public class StudyManager : Singleton<StudyManager>
     [SerializeField]
     private TextMeshPro _taskErr;
 
+    [SerializeField]
+    private GameObject m_breakNotification;
+
     //[SerializeField]
     //private TextMeshPro _breakUI;
+    [SerializeField]
+    private GameObject m_targetIndicator;
 
     [SerializeField]
     private GameObject m_target;
@@ -131,6 +141,7 @@ public class StudyManager : Singleton<StudyManager>
     private GameObject m_Peephole_Window;
 
     private Vector3 m_anchorcenter;
+    public Vector3 AnchorCenter { get { return m_anchorcenter; } }
 
     private List<GameObject> m_targets;
     private bool isBlockFinished = false;
@@ -208,11 +219,12 @@ public class StudyManager : Singleton<StudyManager>
         //m_amplitudes = new List<float[]>();
 
         m_transformationMatrix = Matrix<double>.Build.DenseOfArray(matrixValues);
+        m_touchMatrix = Matrix<double>.Build.DenseOfArray(matrixValues);
     }
 
     private void OnApplicationQuit()
     {
-        //SaveStatus();
+        SaveStatus();
     }
 
     private void OnApplicationPause()
@@ -251,6 +263,8 @@ public class StudyManager : Singleton<StudyManager>
         if (m_TaskUI.activeSelf) m_TaskUI.SetActive(false);
         if (m_InstructionUI.activeSelf) m_InstructionUI.SetActive(false);
         if (m_CalibrationUI.activeSelf) m_CalibrationUI.SetActive(false);
+        if (m_breakNotification.activeSelf) m_breakNotification.SetActive(false);
+        if (m_targetIndicator.activeSelf) m_targetIndicator.SetActive(false);
 
         //if (_breakUI.gameObject.activeSelf) _breakUI.gameObject.SetActive(false);
         //if (_instructionUI.gameObject.activeSelf) _instructionUI.gameObject.SetActive(false);
@@ -268,37 +282,11 @@ public class StudyManager : Singleton<StudyManager>
     // Update is called once per frame
     void Update() { 
 
-        //if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.Z))
-        //{
-        //    m_Manipulation = Configs.MANIPULATION.SCROLL;
-        //}
-        //else if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.X))
-        //{
-        //    m_Manipulation = Configs.MANIPULATION.SCALE;
-        //}
-        //else if (Input.GetKey(KeyCode.LeftControl) && Input.GetKey(KeyCode.LeftAlt) && Input.GetKeyDown(KeyCode.C))
-        //{
-        //    m_Manipulation = Configs.MANIPULATION.TILT;
-        //}
     }
 
     private void InitializePeepholeDevice()
     {
-        //m_Anchor = Instantiate(m_target);
-        ////m_Anchor.GetComponent<PeepholeReveal>().SpotLight = m_Peephole_Device.transform.Find("Spot Light").GetComponent<Light>();
-        //m_Anchor.name = "Start Target";
 
-
-        //// test position now
-        //m_Anchor.transform.position = m_Peephole_Device.transform.position + Vector3.down * 0.35f;
-        //m_Anchor.transform.localScale = Vector3.one * Configs.WIDTHs[0];
-        //if (m_Anchor.TryGetComponent<TargetSelectable>(out var ts))
-        //{
-        //    ts.TargetType = Configs.TARGETTYPE.PK;
-        //    ts.TrialStage = Configs.TRIALSTAGE.INITIAL2UNKNOWN;
-        //}
-
-        //m_Anchor.SetActive(true);
 
         m_Peephole_Device.transform.position = m_OVRCam.transform.position +
             Vector3.forward * 0.4f;
@@ -313,6 +301,23 @@ public class StudyManager : Singleton<StudyManager>
         {
             m_transformationMatrix = m.Clone();
         }
+    }
+
+    public void UpdateTouchTransformationMatrix(List<double> V)
+    {
+        if (V != null)
+        {
+            m_touchMatrix = Matrix<double>.Build.DenseOfArray(new double[,] 
+                            { { V[0], V[1], V[2] },
+                              { V[3], V[4], V[5] },
+                              { V[6], V[7], V[8] } 
+                            });
+        }
+    }
+
+    public void UpdateTouchScale(double s)
+    {
+        m_touchScale = s;
     }
 
     public void UpdateAnchorCenter (Vector3 position)
@@ -733,6 +738,7 @@ public class StudyManager : Singleton<StudyManager>
         m_PostBreakDesc.SetActive(false);
         m_NextBlockButton.gameObject.SetActive(false);
         InputManager._instance.SetOriginalRayInteractors(false);
+        m_breakNotification.SetActive(false);
 
     }
 
@@ -741,6 +747,7 @@ public class StudyManager : Singleton<StudyManager>
         if (seconds > 1f)
         {
             isExperimentStarted = false;
+            m_breakNotification.SetActive(true);
             //_breakUI.gameObject.SetActive(true);
             float errorRate = ((float)m_selectionErrBlock.Count(n => n != 0) / m_selectionErrBlock.Length) * 100f;
             if (!m_BreakDesc.activeSelf) m_BreakDesc.SetActive(true);
@@ -798,7 +805,7 @@ public class StudyManager : Singleton<StudyManager>
 
     private string GetStatusFilePath()
     {
-        string folder_name = Path.DirectorySeparatorChar + "logs" + Path.DirectorySeparatorChar + "participant_" + m_ParticipantID.ToString();
+        string folder_name = Path.DirectorySeparatorChar + "Logs" + Path.DirectorySeparatorChar + "participant_" + m_ParticipantID.ToString();
         string folder_path = (System.IO.Directory.GetCurrentDirectory() + folder_name + Path.DirectorySeparatorChar);
         string file_path = string.Concat(folder_path, "status.txt");
         return file_path;
@@ -806,7 +813,7 @@ public class StudyManager : Singleton<StudyManager>
 
     private string GetStudyDataFilePath()
     {
-        string folder_name = Path.DirectorySeparatorChar + "logs" + Path.DirectorySeparatorChar + "participant_" + m_ParticipantID.ToString();
+        string folder_name = Path.DirectorySeparatorChar + "Logs" + Path.DirectorySeparatorChar + "participant_" + m_ParticipantID.ToString();
         string folder_path = (System.IO.Directory.GetCurrentDirectory() + folder_name + Path.DirectorySeparatorChar);
         string file_path = string.Concat(folder_path, "studyData.txt");
         return file_path;
@@ -816,49 +823,47 @@ public class StudyManager : Singleton<StudyManager>
     {
         string statusPath = GetStatusFilePath();
 
-        string studyDataPath = GetStudyDataFilePath();
+        //if (File.Exists(studyDataPath))
+        //{
 
-        if (File.Exists(studyDataPath))
-        {
+        //    StreamReader reader = new StreamReader(studyDataPath);
+        //    string line;
+        //    List<string> studyData = new List<string>();
+        //    while ((line = reader.ReadLine()) != null)
+        //    {
+        //        System.Console.WriteLine(line);
+        //        studyData.Add(line);
+        //    }
 
-            StreamReader reader = new StreamReader(studyDataPath);
-            string line;
-            List<string> studyData = new List<string>();
-            while ((line = reader.ReadLine()) != null)
-            {
-                System.Console.WriteLine(line);
-                studyData.Add(line);
-            }
+        //    // Load Amplitude Data
+        //    //string[] amplitude = studyData[0].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+        //    //loadedAmplitude = new float[] { float.Parse(amplitude[0]), float.Parse(amplitude[1]), float.Parse(amplitude[2]) };
 
-            // Load Amplitude Data
-            //string[] amplitude = studyData[0].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
-            //loadedAmplitude = new float[] { float.Parse(amplitude[0]), float.Parse(amplitude[1]), float.Parse(amplitude[2]) };
+        //    // Load Width Data
+        //    //string[] width = studyData[1].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+        //    //loadedWidth = new float[] { float.Parse(width[0]), float.Parse(width[1]) };
 
-            // Load Width Data
-            //string[] width = studyData[1].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
-            //loadedWidth = new float[] { float.Parse(width[0]), float.Parse(width[1]) };
-
-            //// Load Direction Data
-            //string[] primaryDir = studyData[2].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
-            //loadedDirPrimary = new Vector3[6];
-            //for (int i = 0; i < primaryDir.Length; i++)
-            //{
-            //    string[] val = primaryDir[i].Replace("(", string.Empty).Replace(")", string.Empty).Split(',');
-            //    loadedDirPrimary[i] = new Vector3(float.Parse(val[0]), float.Parse(val[1]), float.Parse(val[2]));
-            //}
+        //    //// Load Direction Data
+        //    //string[] primaryDir = studyData[2].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+        //    //loadedDirPrimary = new Vector3[6];
+        //    //for (int i = 0; i < primaryDir.Length; i++)
+        //    //{
+        //    //    string[] val = primaryDir[i].Replace("(", string.Empty).Replace(")", string.Empty).Split(',');
+        //    //    loadedDirPrimary[i] = new Vector3(float.Parse(val[0]), float.Parse(val[1]), float.Parse(val[2]));
+        //    //}
 
 
-            //string[] secondaryDir = studyData[3].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
-            //loadedDirSecondary = new Vector3[6];
-            //for (int i = 0; i < secondaryDir.Length; i++)
-            //{
-            //    string[] val = secondaryDir[i].Replace("(", string.Empty).Replace(")", string.Empty).Split(',');
-            //    loadedDirSecondary[i] = new Vector3(float.Parse(val[0]), float.Parse(val[1]), float.Parse(val[2]));
-            //}
+        //    //string[] secondaryDir = studyData[3].Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
+        //    //loadedDirSecondary = new Vector3[6];
+        //    //for (int i = 0; i < secondaryDir.Length; i++)
+        //    //{
+        //    //    string[] val = secondaryDir[i].Replace("(", string.Empty).Replace(")", string.Empty).Split(',');
+        //    //    loadedDirSecondary[i] = new Vector3(float.Parse(val[0]), float.Parse(val[1]), float.Parse(val[2]));
+        //    //}
 
-            loadStudyData = true;
-            reader.Close();
-        }
+        //    loadStudyData = true;
+        //    reader.Close();
+        //}
 
 
         if (File.Exists(statusPath))
@@ -868,34 +873,41 @@ public class StudyManager : Singleton<StudyManager>
             string status = reader.ReadLine();
             string[] splittedStatus = status.Split(new[] { " " }, System.StringSplitOptions.RemoveEmptyEntries);
 
-            // manipulation Counter
+            // selection Counter
             m_pastExperimentData[0] = int.Parse(splittedStatus[1]);
             // Block Counter
             m_pastExperimentData[1] = int.Parse(splittedStatus[2]);
-            // Amplitude Counter
+            // amplitude-width Counter
             m_pastExperimentData[2] = int.Parse(splittedStatus[3]);
-            // Width Counter
-            m_pastExperimentData[3] = int.Parse(splittedStatus[4]);
             // Trial Counter
-            m_pastExperimentData[4] = int.Parse(splittedStatus[5]);
-            // Window Counter
-            m_pastExperimentData[5] = int.Parse(splittedStatus[6]);
+            m_pastExperimentData[3] = int.Parse(splittedStatus[4]);
+            //// Trial Counter
+            //m_pastExperimentData[4] = int.Parse(splittedStatus[5]);
+            //// Window Counter
+            //m_pastExperimentData[5] = int.Parse(splittedStatus[6]);
 
-            // Replace the last ending time with the current time
-            splittedStatus[0] = Time.time.ToString().Replace(",", ".");
+            Dictionary<string, string> loadedData = new Dictionary<string, string>();
+            loadedData["type"] = "loaded";
+            loadedData["conditionidx"] = (m_pastExperimentData[0]).ToString();
+            loadedData["blockidx"] = (m_pastExperimentData[1]).ToString();
+            loadedData["awidx"] = (m_pastExperimentData[2]).ToString();
+            loadedData["trialidx"] = (m_pastExperimentData[3]).ToString();
+            string dataJson = JsonConvert.SerializeObject(loadedData);
+            string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
 
-            Logger._instance.LogLoadingPastData(splittedStatus);
+
+            Logger._instance.LogLoadingPastData(input);
 
             loadStatus = true;
             reader.Close();
         }
 
-        isPastExperiemtnLoaded = loadStudyData && loadStatus;
+        isPastExperiemtnLoaded = loadStatus;
 
-        if (!loadStudyData && m_pastExperimentData[2] == 0 && m_pastExperimentData[3] == 0 && m_pastExperimentData[4] == 0)
-        {
-            isPastExperiemtnLoaded = true;
-        }
+        //if (!loadStudyData && m_pastExperimentData[2] == 0 && m_pastExperimentData[3] == 0 && m_pastExperimentData[4] == 0)
+        //{
+        //    isPastExperiemtnLoaded = true;
+        //}
 
     }
 
@@ -921,7 +933,7 @@ public class StudyManager : Singleton<StudyManager>
         //_blockText.text = "Block: " + (blockIdx + 1).ToString();
         //_trialText.text = "Trial: " + (Configs.NUM_TOTAL_Trials - (amplituteIdx * 12 + widthIdx * 6 + trialIdx)).ToString();
 
-        //CheckPastExperimentData();
+        CheckPastExperimentData();
     }
 
     public void onExperimentStart()
@@ -1093,6 +1105,12 @@ public class StudyManager : Singleton<StudyManager>
         string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
         Logger._instance.LogTrial(input);
 
+        if (!m_targetIndicator.activeSelf)
+        {
+            m_targetIndicator.SetActive(true);
+            m_targetIndicator.transform.position = m_currentTrial.transform.position + new Vector3(0, 0.05f, 0f);
+        }
+
         //input = new string[] {
         //    Time.time.ToString().Replace(",","."), m_Selection.ToString(), condition[1], condition[3], F, condition[7],
         //    m_currentTrial.transform.position.ToString("F6").Replace(',', ';')
@@ -1226,6 +1244,21 @@ public class StudyManager : Singleton<StudyManager>
 
                 UpdateCurrentTrialStatus();
 
+                if (m_trialIdx %  5 == 0)
+                {
+                    if (!m_targetIndicator.activeSelf)
+                    {
+                        m_targetIndicator.SetActive(true);
+                        m_targetIndicator.transform.position = m_currentTrial.transform.position + new Vector3(0, 0.05f, 0f);
+                    }
+                } else
+                {
+                    if (m_targetIndicator.activeSelf)
+                    {
+                        m_targetIndicator.SetActive(false);
+                    }
+                }
+
                 //string[] condition = m_currentTrial.name.Split('_'); ;
                 //string[] input;
 
@@ -1285,6 +1318,10 @@ public class StudyManager : Singleton<StudyManager>
 
         //_taskcanvas.transform.position = configs.anchor_pos;
 
+        if (m_breakNotification.activeSelf) m_breakNotification.SetActive(false);
+        if (m_BreakDesc.activeSelf) m_BreakDesc.SetActive(false);
+        if (m_PostBreakDesc.activeSelf) m_PostBreakDesc.SetActive(false);
+
         // reset blocks and trials
         isExperimentStarted = true;
 
@@ -1307,29 +1344,50 @@ public class StudyManager : Singleton<StudyManager>
 
         if (isPastExperiemtnLoaded)
         {
+            m_TaskCounter = m_pastExperimentData[0];
             m_Task = m_Tasks[m_TaskCounter];
             //m_Manipulation = m_Task.GetMANIPULATION();
             m_Selection = m_Task.GetSELECTION();
 
             if (m_Selection == Configs.SELECTION.COUPLED)
             {
+                m_touchTracker.HandleVisual(false);
                 if (m_DecoupledDesc.activeSelf) m_DecoupledDesc.SetActive(false);
                 if (!m_CoupledDesc.activeSelf) m_CoupledDesc.SetActive(true);
             } else if (m_Selection == Configs.SELECTION.DECOUPLED)
             {
+                m_touchTracker.HandleVisual(true);
                 if (!m_DecoupledDesc.activeSelf) m_DecoupledDesc.SetActive(true);
                 if (m_CoupledDesc.activeSelf) m_CoupledDesc.SetActive(false);
             }
 
             //m_InputManager.EnableManipulationConstraints();
 
+            m_TaskText.text = m_Selection.ToString();
+
+            Dictionary<string, string> data = new Dictionary<string, string>();
+            data["type"] = "start";
+            data["value"] = m_Selection.ToString();
+            string dataJson = JsonConvert.SerializeObject(data);
+            string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
+            Logger._instance.LogCondition(input);
+
+
             m_blockIdx = m_pastExperimentData[1];
             //m_amplituteIdx = m_pastExperimentData[2];
             //m_widthIdx = m_pastExperimentData[3];
-            m_trialIdx = m_pastExperimentData[4];
+            m_awIdx = m_pastExperimentData[2];
+            m_trialIdx = m_pastExperimentData[3];
             m_errorCounter = 0;
             m_errorTrials.Clear();
             m_selectionErrBlock = Enumerable.Repeat(0, Configs.NUM_TOTAL_TRIALS).ToArray();
+
+            Dictionary<string, string> blockdata = new Dictionary<string, string>();
+            blockdata["type"] = "start";
+            blockdata["value"] = (m_blockIdx + 1).ToString();
+            dataJson = JsonConvert.SerializeObject(blockdata);
+            input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), dataJson };
+            Logger._instance.LogBlock(input);
 
             // spawntargetsbased on the task type
             //SpawnTargets();
@@ -1355,6 +1413,8 @@ public class StudyManager : Singleton<StudyManager>
                 if (!m_DecoupledDesc.activeSelf) m_DecoupledDesc.SetActive(true);
                 if (m_CoupledDesc.activeSelf) m_CoupledDesc.SetActive(false);
             }
+
+            m_TaskText.text = m_Selection.ToString();
 
             Dictionary<string, string> data = new Dictionary<string, string>();
             data["type"] = "start";
@@ -1462,77 +1522,77 @@ public class StudyManager : Singleton<StudyManager>
         //              - Configs.ANCHOR_DOWN * GameObject.Find("CenterEyeAnchor").transform.up;
     }
 
-    //private void SaveStatus()
-    //{
-    //    string file_path = GetStatusFilePath();
-    //    using (StreamWriter statusLogger = new StreamWriter(file_path, false))
-    //    {
-    //        // More accurate way:
-    //        // The first line is the currentTaskCounter, so we can know what exactly the task is
-    //        // The second line is the block number
-    //        // The third line is the amplitude array and amplitude index
-    //        // The fouth line is the width array and width index
-    //        // The fifth line is the trial index
-    //        // More simpler way:
-    //        // We only need to know the currentTaskCounter, and blockCounter and restart the entire block
-    //        string[] status = new string[] { Time.time.ToString().Replace(",", "."), _currentTaskCounter.ToString(), blockIdx.ToString(), amplituteIdx.ToString(), widthIdx.ToString(), trialIdx.ToString() };
+    private void SaveStatus()
+    {
+        string file_path = GetStatusFilePath();
+        using (StreamWriter statusLogger = new StreamWriter(file_path, false))
+        {
+            // More accurate way:
+            // The first line is the currentTaskCounter, so we can know what exactly the task is
+            // The second line is the block number
+            // The third line is the amplitude array and amplitude index
+            // The fouth line is the width array and width index
+            // The fifth line is the trial index
+            // More simpler way:
+            // We only need to know the currentTaskCounter, and blockCounter and restart the entire block
+            string[] status = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), m_TaskCounter.ToString(), m_blockIdx.ToString(), m_awIdx.ToString(), m_trialIdx.ToString() };
 
-    //        //int[] status = new int[] { techCounter, blockCounter - 1, trailCounter };
-    //        //string statustr = status.Aggregate("", (acc, x) => acc + x + " ");
-    //        statusLogger.WriteLine("{0} {1} {2} {3} {4} {5}", status[0], status[1], status[2], status[3], status[4], status[5]);
-    //        statusLogger.Flush();
-    //        if (Logger._instance != null && Logger._instance.GetLogger() != null)
-    //        {
-    //            Logger._instance.GetLogger().Close();
-    //        }
-    //        statusLogger.Close();
-    //    }
+            //int[] status = new int[] { techCounter, blockCounter - 1, trailCounter };
+            //string statustr = status.Aggregate("", (acc, x) => acc + x + " ");
+            statusLogger.WriteLine("{0} {1} {2} {3} {4}", status[0], status[1], status[2], status[3], status[4]);
+            statusLogger.Flush();
+            if (Logger._instance != null && Logger._instance.GetLogger() != null)
+            {
+                Logger._instance.GetLogger().Close();
+            }
+            statusLogger.Close();
+        }
 
-    //    string studydata_file_path = GetStudyDataFilePath();
-    //    using (StreamWriter studyDataLogger = new StreamWriter(studydata_file_path, false))
-    //    {
-    //        // More accurate way:
-    //        // The first line is the currentTaskCounter, so we can know what exactly the task is
-    //        // The second line is the block number
-    //        // The third line is the amplitude array and amplitude index
-    //        // The fouth line is the width array and width index
-    //        // The fifth line is the trial index
-    //        // More simpler way:
-    //        // We only need to know the currentTaskCounter, and blockCounter and restart the entire block
-    //        string[] amplitude = new string[] { _amplitudes[blockIdx][0].ToString("F3"), _amplitudes[blockIdx][1].ToString("F3"), _amplitudes[blockIdx][2].ToString("F3") };
-    //        studyDataLogger.WriteLine("{0} {1} {2}", amplitude[0], amplitude[1], amplitude[2]);
+        //string studydata_file_path = GetStudyDataFilePath();
+        //using (StreamWriter studyDataLogger = new StreamWriter(studydata_file_path, false))
+        //{
+        //    // More accurate way:
+        //    // The first line is the currentTaskCounter, so we can know what exactly the task is
+        //    // The second line is the block number
+        //    // The third line is the amplitude array and amplitude index
+        //    // The fouth line is the width array and width index
+        //    // The fifth line is the trial index
+        //    // More simpler way:
+        //    // We only need to know the currentTaskCounter, and blockCounter and restart the entire block
+        //    string[] amplitude = new string[] { _amplitudes[blockIdx][0].ToString("F3"), _amplitudes[blockIdx][1].ToString("F3"), _amplitudes[blockIdx][2].ToString("F3") };
+        //    studyDataLogger.WriteLine("{0} {1} {2}", amplitude[0], amplitude[1], amplitude[2]);
 
-    //        string[] width = new string[] { _widths[blockIdx * 3 + amplituteIdx][0].ToString("F3"), _widths[blockIdx * 3 + amplituteIdx][1].ToString("F3") };
-    //        studyDataLogger.WriteLine("{0} {1}", width[0], width[1]);
+        //    string[] width = new string[] { _widths[blockIdx * 3 + amplituteIdx][0].ToString("F3"), _widths[blockIdx * 3 + amplituteIdx][1].ToString("F3") };
+        //    studyDataLogger.WriteLine("{0} {1}", width[0], width[1]);
 
-    //        string[] dirPrimary = new string[] { _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][0].ToString("F3").Replace(" ", string.Empty),
-    //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][1].ToString("F3").Replace(" ", string.Empty),
-    //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][2].ToString("F3").Replace(" ", string.Empty),
-    //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][3].ToString("F3").Replace(" ", string.Empty),
-    //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][4].ToString("F3").Replace(" ", string.Empty),
-    //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][5].ToString("F3").Replace(" ", string.Empty)};
-    //        string[] dirSecondary = new string[] {_dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][0].ToString("F3").Replace(" ", string.Empty),
-    //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][1].ToString("F3").Replace(" ", string.Empty),
-    //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][2].ToString("F3").Replace(" ", string.Empty),
-    //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][3].ToString("F3").Replace(" ", string.Empty),
-    //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][4].ToString("F3").Replace(" ", string.Empty),
-    //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][5].ToString("F3").Replace(" ", string.Empty)};
+        //    string[] dirPrimary = new string[] { _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][0].ToString("F3").Replace(" ", string.Empty),
+        //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][1].ToString("F3").Replace(" ", string.Empty),
+        //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][2].ToString("F3").Replace(" ", string.Empty),
+        //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][3].ToString("F3").Replace(" ", string.Empty),
+        //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][4].ToString("F3").Replace(" ", string.Empty),
+        //                                             _dirsPrimary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][5].ToString("F3").Replace(" ", string.Empty)};
+        //    string[] dirSecondary = new string[] {_dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][0].ToString("F3").Replace(" ", string.Empty),
+        //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][1].ToString("F3").Replace(" ", string.Empty),
+        //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][2].ToString("F3").Replace(" ", string.Empty),
+        //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][3].ToString("F3").Replace(" ", string.Empty),
+        //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][4].ToString("F3").Replace(" ", string.Empty),
+        //                                             _dirsSecondary[blockIdx * 6 + amplituteIdx * 2 + widthIdx][5].ToString("F3").Replace(" ", string.Empty)};
 
-    //        studyDataLogger.WriteLine("{0} {1} {2} {3} {4} {5}", dirPrimary[0], dirPrimary[1], dirPrimary[2], dirPrimary[3], dirPrimary[4], dirPrimary[5]);
-    //        studyDataLogger.WriteLine("{0} {1} {2} {3} {4} {5}", dirSecondary[0], dirSecondary[1], dirSecondary[2], dirSecondary[3], dirSecondary[4], dirSecondary[5]);
+        //    studyDataLogger.WriteLine("{0} {1} {2} {3} {4} {5}", dirPrimary[0], dirPrimary[1], dirPrimary[2], dirPrimary[3], dirPrimary[4], dirPrimary[5]);
+        //    studyDataLogger.WriteLine("{0} {1} {2} {3} {4} {5}", dirSecondary[0], dirSecondary[1], dirSecondary[2], dirSecondary[3], dirSecondary[4], dirSecondary[5]);
 
-    //        studyDataLogger.Flush();
-    //        if (Logger._instance != null && Logger._instance.GetLogger() != null)
-    //        {
-    //            Logger._instance.GetLogger().Close();
-    //        }
-    //        studyDataLogger.Close();
-    //    }
-    //}
+        //    studyDataLogger.Flush();
+        //    if (Logger._instance != null && Logger._instance.GetLogger() != null)
+        //    {
+        //        Logger._instance.GetLogger().Close();
+        //    }
+        //    studyDataLogger.Close();
+        //}
+    }
 
-    //void OnDestroy()
-    //{
-    //    SaveStatus();
-    //}
+    void OnDestroy()
+    {
+        SaveStatus();
+    }
 
 }

@@ -33,14 +33,15 @@ public class Logger : Singleton<Logger>
 
     public void LogSchema()
     {
-        logger.WriteLine("schema, {Type: L, subtype: l, description: whether the experiment is resumed or not, data: {event: loaded/unloaded, block: int, amplitude: float, width: float, trial: int}");
+        logger.WriteLine("schema, {Type: L, subtype: l, description: whether the experiment is resumed or not, data: {type: loaded/unloaded, condition: int, block: int, aw: int, trial: int}");
         logger.WriteLine("schema, {Type: E, subtype: e, descrption: experiment, data: {Time: datetime, type: start/end, PID: participant ID, ConditionOrder: condition order of the experiment}}");
         logger.WriteLine("schema, {Type: E, subtype: c, descrption: condition, data: {type: start/end, value: string}}");
         logger.WriteLine("schema, {Type: E, subtype: b, descrption: block, data: {type: start/end, value: int}}");
         logger.WriteLine("schema, {Type: E, subtype: t, descrption: trial, data: {type: start/end, value: int, amplitude: float, width: float, position: Vector3}}");
         logger.WriteLine("schema, {Type: I, subtype: l, descrption: lamp pose, data: {event: enterred/grabbed/pressed/unpressed/released/left/, position: vector3, rotation: vector3}}");
         logger.WriteLine("schema, {Type: I, subtype: w, descrption: revealing window, data: {event: reveal/hide, value: float,  position: vector3, rotation: vector3}}");
-        logger.WriteLine("schema, {Type: I, subtype: f, descrption: finger sphere, data: {event: stopped/moved, position: vector3, rotation: vector3}}");
+        logger.WriteLine("schema, {Type: I, subtype: m, descrption: finger marker, data: {event: stopped/moved, position: vector3, rotation: vector3}}");
+        logger.WriteLine("schema, {Type: I, subtype: f, descrption: finger tip, data: {event: stopped/moved, position: vector3, rotation: vector3}}");
         logger.WriteLine("schema, {Type: I, subtype: t, descrption: touch, data: {event: down/moved, position: vector3, rotation: vector3}}");
         logger.WriteLine("schema, {Type: T, subtype: t, descrption: trial events, data: {event: hover/unhover/select/miss}}");
         logger.Flush();
@@ -113,7 +114,7 @@ public class Logger : Singleton<Logger>
     public void LogLoadingPastData(string[] input)
     {
         if (logger.BaseStream == null) return;
-        logger.WriteLine("LOAD,Time:" + input[0] + ",Task:" + input[1] + ",Block:" + input[2]);
+        logger.WriteLine("{0}, {1}, {2}, {3}", input[0], "L", "l", input[1]);
     }
 
     private void OnDestroy()

@@ -78,12 +78,13 @@ public class TouchCollider : MonoBehaviour
             }
         } else if (tag == "CALITARGETS")
         {
-            if (m_handler != null && 
-                m_handler.gameObject.activeSelf &&
-                m_handler.CurrentCalibrateStatus == CalibrationHandler.CalibrationStatus.TRACK_COMPUTE_END)
-            {
-                m_handler.CurrentCalibrateStatus = CalibrationHandler.CalibrationStatus.TOUCH_START;
-            }
+
+            //if (m_handler != null && 
+            //    m_handler.gameObject.activeSelf &&
+            //    m_handler.CurrentCalibrateStatus == CalibrationHandler.CalibrationStatus.TRACK_COMPUTE_END)
+            //{
+            //    m_handler.CurrentCalibrateStatus = CalibrationHandler.CalibrationStatus.TOUCH_START;
+            //}
 
             //print("Enter " + this.gameObject.name);
 

@@ -17,6 +17,12 @@ public class InfoLogger : MonoBehaviour
         log["value"] = "0";
         log["position"] = "";
         log["rotation"] = "";
+
+        if (InputType == "w")
+        {
+            log["event"] = "hide";
+        }
+
     }
 
     // Update is called once per frame
@@ -30,7 +36,7 @@ public class InfoLogger : MonoBehaviour
                 log["position"] = gameObject.transform.position.ToString("F5").Replace(',', ';');
                 log["rotation"] = gameObject.transform.rotation.eulerAngles.ToString("F5").Replace(',', ';');
                 logJson = JsonConvert.SerializeObject(log);
-                string[] input = new string[] { Time.unscaledTime.ToString().Replace(",", "."), logJson };
+                string[] input = new string[] { (Time.unscaledTime * 1000).ToString("F5").Replace(",", "."), logJson };
                 Logger._instance.LogInput(InputType, input);
 
                 if (log["event"] == "unpressed" && InputType == "l")
@@ -173,7 +179,12 @@ public class InfoLogger : MonoBehaviour
                 if (InputType == "f" && log["event"] == "stopped")
                 {
                     log["event"] = "moved";
-                } else if (InputType == "t" && log["event"] == "stopped")
+                }
+                else if (InputType == "t" && log["event"] == "stopped")
+                {
+                    log["event"] = "moved";
+                }
+                else if (InputType == "m" && log["event"] == "stopped")
                 {
                     log["event"] = "moved";
                 }

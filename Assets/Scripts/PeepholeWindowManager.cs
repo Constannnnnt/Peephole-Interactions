@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -21,10 +22,15 @@ public class PeepholeWindowManager : MonoBehaviour
     private List<GameObject> m_targets = new List<GameObject>();
     private List<ComputeBuffer> m_resultBuffer = new List<ComputeBuffer>();
     private List<ComputeBuffer> m_VertexBuffer = new List<ComputeBuffer>();
+    private List<Tuple<bool, float>> m_objvisibility = new List<Tuple<bool, float>>();
     private int kernelIndex;
     private bool m_init;
 
     private InfoLogger m_infoLogger;
+
+    private OneEuroFilter<Vector3> m_rayFilter;
+    public float MinCutOff = 1;
+    public float Beta = 1;
 
     private void Awake()
     {
@@ -44,6 +50,8 @@ public class PeepholeWindowManager : MonoBehaviour
         peepholeVertices = m_peepholeMesh.vertices;
         kernelIndex = m_intersecCS.FindKernel("CSMain");
         m_infoLogger = GetComponent<InfoLogger>();
+
+        m_rayFilter = new OneEuroFilter<Vector3>(120, MinCutOff, Beta);
     }
 
     private void UpdatePeepholeVertex()
@@ -78,6 +86,7 @@ public class PeepholeWindowManager : MonoBehaviour
             m_VertexBuffer.Add(new ComputeBuffer(worldObjectVertices.Length, sizeof(float) * 3));
             meshRenderer.material.SetBuffer("_AlphaBuffer", m_resultBuffer.Last());
             m_VertexBuffer.Last().SetData(worldObjectVertices);
+            m_objvisibility.Add(new Tuple<bool, float>(false, 0));
         }
 
     }
@@ -106,6 +115,7 @@ public class PeepholeWindowManager : MonoBehaviour
 
         m_resultBuffer.Clear();
         m_VertexBuffer.Clear();
+        m_objvisibility.Clear();
 
         m_targets.Clear();
         m_init = false;
@@ -127,7 +137,14 @@ public class PeepholeWindowManager : MonoBehaviour
 
         if (m_peepholeDevice && m_peepholeDevice.activeSelf)
         {
+            if ((MinCutOff != m_rayFilter.mincutoff || Beta != m_rayFilter.beta) && MinCutOff > 0 && Beta > 0)
+            {
+                m_rayFilter.UpdateParams(120f, MinCutOff, Beta);
+            }
+
             RaycastHit hit;
+            Vector3 filteredForward = m_rayFilter.Filter(m_peepholeDevice.transform.forward);
+            //print("Ray forward: " + m_peepholeDevice.transform.forward.ToString("F5") + " " + filteredForward.ToString("F5"));
             var raycast = Physics.Raycast(m_peepholeDevice.transform.position, m_peepholeDevice.transform.forward, out hit, Mathf.Infinity, LayerMask.GetMask("Surface"));
 
             if (hit.collider != null)
@@ -155,23 +172,44 @@ public class PeepholeWindowManager : MonoBehaviour
             float[] intersectionResults = new float[m_resultBuffer[i].count];
             m_resultBuffer[i].GetData(intersectionResults);
 
-            CalculateVisiblePixels(intersectionResults, i);
+            m_objvisibility[i] = CalculateVisiblePixels(intersectionResults, i);
+        }
+
+        bool isAnyVisible = false;
+        float isAnyVisbilePercent = 0f;
+        for (int i = 0; i< m_objvisibility.Count; i++)
+        {
+            if (m_objvisibility[i].Item1)
+            {
+                isAnyVisible = true;
+                isAnyVisbilePercent = m_objvisibility[i].Item2;
+            }
+        }
+
+        if (isAnyVisible)
+        {
+            m_infoLogger.onWindowReveal(isAnyVisbilePercent);
+        } else
+        {
+            m_infoLogger.onWindowHide(isAnyVisbilePercent);
         }
     }
 
-    private void CalculateVisiblePixels(float[] intersectionResults, int trialIdx)
+    private Tuple<bool, float> CalculateVisiblePixels(float[] intersectionResults, int trialIdx)
     {
 
         int count = intersectionResults.Where(x => x > 0.0).Count();
 
         float visibleVerticesPercent = (float)count / (float)intersectionResults.Length;
-        HandleCollider(visibleVerticesPercent, trialIdx);
+        return new Tuple<bool, float>(HandleCollider(visibleVerticesPercent, trialIdx), visibleVerticesPercent);
     }
 
-    private void HandleCollider(float visiblePercent, int trialIdx)
+    private bool HandleCollider(float visiblePercent, int trialIdx)
     {
         TargetSelectable ts = m_targets[trialIdx].GetComponent<TargetSelectable>();
         MeshCollider mc = m_targets[trialIdx].GetComponent<MeshCollider>();
+
+        bool isVisible = false;
 
         if (visiblePercent < 0.001f)
         {
@@ -179,7 +217,6 @@ public class PeepholeWindowManager : MonoBehaviour
             {
                 ts.SelectableStatus = TargetSelectable.SELECTABLESTATUS.UNSELECTABLE;
                 mc.enabled = false;
-                m_infoLogger.onWindowHide(0.001f);
             }
         }
         else
@@ -189,8 +226,10 @@ public class PeepholeWindowManager : MonoBehaviour
                 mc.enabled = true;
                 ts.SelectableStatus = TargetSelectable.SELECTABLESTATUS.SELECTABLE;
             }
-            m_infoLogger.onWindowReveal(visiblePercent);
+            isVisible = true;
         }
+
+        return isVisible;
     }
 
     private void OnDisable()

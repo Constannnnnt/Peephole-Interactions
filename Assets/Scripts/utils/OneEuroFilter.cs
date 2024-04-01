@@ -154,10 +154,10 @@ public class OneEuroFilter
     {
         prevValue = currValue;
 
-        if (timestamp - lasttime < 1e-5)
-        {
-            return value;
-        }
+        //if (timestamp - lasttime < 1e-5)
+        //{
+        //    return value;
+        //}
 
         // update the sampling frequency based on timestamps
         if (lasttime != -1.0f && timestamp != -1.0f)

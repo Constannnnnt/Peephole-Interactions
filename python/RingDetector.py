@@ -10,8 +10,6 @@ import hid
 import matplotlib.pyplot as plt
 import numpy as np
 import pyqtgraph as pg
-import pywt
-from PyEMD import EMD
 from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
 from scipy.ndimage import gaussian_filter1d
 from scipy.signal import correlate, find_peaks, savgol_filter

@@ -1,3 +1,4 @@
+#define HOST
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -6,6 +7,13 @@ using UnityEngine;
 
 public static class Configs
 {
+
+#if HOST
+    public static string URL = "http://192.168.0.244:5000/";
+#else
+    public static string URL = "http://localhost:5000/";
+#endif
+
     public struct EventParam
     {
         public string name;
@@ -289,7 +297,7 @@ public static class Configs
     //};
 
     public static int NUM_TASKs = TaskBalance[0].Count;
-    public const int NUM_BLOCKS = 2;
+    public const int NUM_BLOCKS = 5;
     public static int NUM_TRIALS = 5;
     public static Vector3 ANCHOR_POS = new Vector3(0f, 0.7f, 0.4f);
     public static float ANCHOR_DOWN = 0.2f;

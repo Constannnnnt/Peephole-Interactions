@@ -1,3 +1,5 @@
+//#define TOUCHTEST
+
 using Oculus.Interaction.Input;
 using System;
 using System.Collections;
@@ -76,7 +78,10 @@ public class DemographicsHandler : MonoBehaviour
     {
         if (!m_Instruction.activeSelf) m_Instruction.SetActive(true);
         //StudyManager._instance.onExperimentStart();
+#if TOUCHTEST
+#else
         StudyManager._instance.InitExperiment();
+#endif
     }
 
     void OnLeftToggleValueChanged(bool isOn)
