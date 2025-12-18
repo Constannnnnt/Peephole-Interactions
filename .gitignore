@@ -81,3 +81,10 @@ Flashlight
 python/venv
 python/data/
 python/touchrawdata/
+
+*.csv
+*.pdf
+plots.svg
+data_study1
+.vscode
+.ipynb_checkpoints
